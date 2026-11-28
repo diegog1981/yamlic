@@ -14,7 +14,7 @@ STANZE = ("soggiorno", "salotto", "salone", "living", "cucina", "bagno", "camere
 VERBI = {"accend": "turn_on", "riaccend": "turn_on", "spegn": "turn_off", "apr": "open_cover", "riapr": "open_cover", "alz": "open_cover",
          "chiud": "close_cover", "richiud": "close_cover", "abbass": "close_cover",
          "avvia": "start", "riavvia": "start", "ferma": "stop", "blocca": "lock", "sblocca": "unlock"}
-_V = r"(?:ri)?(?:accend|spegn|apr|chiud)\w*|alz\w+|abbass\w+|(?:ri)?avvia\w*|ferma\w*|blocca\w*|sblocca\w*"
+_V = r"(?:ri)?(?:accend|spegn|apr|chiud)\w*|alz\w+|abbass\w+|(?:ri)?avvia\w*|ferma\w*|blocca\w*|sblocca\w*|(?:dis)?inserisc\w*|disattiva\w*|disarma\w*|arma(?= l'allarme| il sistema)|attiva(?= l'allarme| lo allarme)"
 _NOTIFICA = r"(?:avvisami|avvertimi|notificami|(?:mandami|inviami|manda|invia)\s+(?:una\s+|un\s+)?(?:notifica|messaggio(?:\s+con\s+scritto)?)(?:\s+(?:sul|al)\s+(?:mio\s+)?(?:telefono|cellulare))?)"
 _ANNUNCIO = r"(?:annuncia|annunciami|fai (?:un )?annuncio|di'|dillo|fai dire)"
 # dove si puo tagliare: virgole/punti, "poi", e "e/ma" solo se dopo viene un verbo o un nuovo quando/se
@@ -702,6 +702,28 @@ def evento(testo, casa, io, avv):
         if core._dom(eid) == "media_player":
             return fine({"trigger": "state", "entity_id": eid, **({"from": ["off", "standby"]} if acc else {"to": ["off", "standby"]})})
         return fine({"trigger": "state", "entity_id": eid, "to": "on" if acc else "off"})
+    m = re.fullmatch(r"(?:il |la )?(?:consumo|potenza)(?: totale| di casa| istantane\w+)? (supera|va sopra|sale sopra|e' sopra|scende sotto|va sotto|e' sotto) (?:i |il )?(\d+)\s*(?:watt|w)?", t)
+    if m:
+        pot = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) == "sensor" and casa.vivo(s) and casa.classe(s) == "power"]
+        if not pot:
+            _manca(casa, t, "un sensore di potenza", "per esempio un orario")
+            return None
+        if len(pot) > 1:
+            if getattr(casa, "domande", False):
+                raise Domanda("riscrivi:" + t, "Ho piu sensori di potenza (%s): scrivi quale, per esempio \"la potenza della lavatrice supera 2000 watt\"." % ", ".join(casa.nome(e) for e in pot[:4]), riscrivi=True)
+            return None
+        return fine({"trigger": "numeric_state", "entity_id": pot[0], ("below" if re.search(r"sotto", m.group(1)) else "above"): int(m.group(2))})
+    m = re.fullmatch(r"(?:se |quando )?(?:(?:il |un )?sensore (?:di |dell')?(acqua|fumo|gas|allagamento|perdite|perdita)(?: d'acqua| di gas)? )?(?:rileva|rilevano|segnala|scatta|suona|si attiva|c'e')(?: (?:una |un |del |dell')?(perdita(?: d'acqua| di gas)?|allagamento|acqua|fumo|gas))?", t)
+    if m and (m.group(1) or m.group(2)):
+        cosa_ = " ".join(x for x in (m.group(1), m.group(2)) if x)
+        classe_ = "smoke" if "fumo" in cosa_ else "gas" if "gas" in cosa_ else "moisture"
+        sens = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) == "binary_sensor" and casa.vivo(s) and casa.classe(s) == classe_]
+        if not sens:
+            _manca(casa, t, "un sensore di %s" % {"smoke": "fumo", "gas": "gas", "moisture": "perdite d'acqua"}[classe_], "per esempio un orario, oppure una porta")
+            return None
+        if len(sens) == 1:
+            return fine({"trigger": "state", "entity_id": sens[0], "to": "on"})
+        return fine({"trigger": "state", "entity_id": sens, "to": "on"})
     m = re.fullmatch(r"(?:apro|apre|si apre|viene aperto|qualcuno apre) (?:il |la )?(cancello|portone|garage)|(?:il |la )?(cancello|portone|garage) (?:si apre|viene aperto)", t)
     if m:
         cosa = m.group(1) or m.group(2)
@@ -714,6 +736,15 @@ def evento(testo, casa, io, avv):
             return None
         avv.append("il %s e un comando a impulso: scatta quando il comando parte da Home Assistant, non sa se si e aperto davvero (non vede il telecomando)" % cosa)
         return fine({"trigger": "state", "entity_id": sw[0], "to": "on"})
+    m = re.fullmatch(r"(?:il |la )?(cancello|portone|garage) (?:e'|e|resta|rimane) (?:ancora )?(apert[oa]|chius[oa])", t)
+    if m:
+        porta = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) in ("cover", "binary_sensor") and casa.vivo(s) and m.group(1) in casa.testo(s)
+                 and casa.classe(s) in ("gate", "garage", "garage_door", "door", "opening")]
+        if len(porta) != 1:
+            return None
+        ap = m.group(2).startswith("apert")
+        cover_ = porta[0].startswith("cover.")
+        return fine({"trigger": "state", "entity_id": porta[0], "to": ("open" if ap else "closed") if cover_ else ("on" if ap else "off")})
     m = re.fullmatch(r"(?:la |il )?(lavatrice|lavastoviglie|asciugatrice) (?:finisce|ha finito|termina|ha terminato)(?: il (?:ciclo|lavaggio))?(?: di lavare| di asciugare)?", t)
     if m:
         pot = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) == "sensor" and m.group(1) in casa.testo(s)
@@ -764,6 +795,14 @@ def condizione(testo, casa, avv):
     """'la tv del soggiorno e' accesa' / 'c'e' qualcuno in casa'"""
     casa.in_condizione = True
     t = nomi_persone(" ".join(testo.split()), casa)
+    mg = re.fullmatch(r"(?:il |la )?(cancello|portone|garage) (?:e'|e|resta|rimane) (?:ancora )?(apert[oa]|chius[oa])", t)
+    if mg:
+        porta = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) in ("cover", "binary_sensor") and casa.vivo(s) and mg.group(1) in casa.testo(s)
+                 and casa.classe(s) in ("gate", "garage", "garage_door", "door", "opening")]
+        if len(porta) != 1:
+            return None
+        ap = mg.group(2).startswith("apert")
+        return {"condition": "state", "entity_id": porta[0], "state": ("open" if ap else "closed") if porta[0].startswith("cover.") else ("on" if ap else "off")}
     if re.fullmatch(r"(?:fuori )?(?:sta )?(?:piove(?:ndo)?)(?: fuori)?", t):
         w = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) == "weather"]
         if not w:
@@ -1084,6 +1123,8 @@ def parlato(p):
     p = re.sub(r"\b(?:abbassa|riduci|alza|aumenta|porta|regola)(?:re)? (le luci|la luce|i faretti|le lampade|la lampada|l'illuminazione)(?= .*?\bal \d+ ?(?:%|per ?cento))", r"imposta \1", p)   # "abbassa le luci al 30%" = imposta al 30%
     p = re.sub(r"\b((?:apri|chiudi|abbassa|alza|metti|porta)\b[^,]*?\b(?:tapparell|tend|serrand|veneziane)\w*[^,]*?) a meta\b", r"\1 al 50%", p)   # "apri le tapparelle a meta" = posizione 50
     p = re.sub(r"\b(resta|rimane|restano|e') sbloccat([ao])\b", r"\1 apert\2", p)
+    p = re.sub(r"(?<!luce )(?<!luci )\b(?:la |il )?(?:porta|portone|basculante) (?:del |di |dello )?garage\b", "il garage", p)
+    p = re.sub(r"^se (?=(?:(?:il |un )?sensore (?:di |dell')?\w+ )?(?:rileva|rilevano|segnala|scatta|suona|si attiva|si apre|si chiude|arriva|arrivo|esco|torno|rientro|premo)\b)", "quando ", p)
     p = re.sub(r"\bsi sblocca\b", "si apre", p)   # serratura sbloccata = serratura aperta (stato unlocked)
     p = re.sub(r"^(.+?) (\d+ (?:second\w|minut\w|or[ae])) dopo che (?:il movimento (?:e' )?(?:finito|finisce|cessa|smette)|non c'e' piu movimento)((?: (?:in|nel|nella|nell'|all'|al|alla) [^,]+?)?)((?:,? (?:ma )?solo .+)?)$",
                lambda m: "quando non c'e' piu movimento%s da %s, %s%s" % (m.group(3), m.group(2), m.group(1), m.group(4)), p)   # "spegni X 7 minuti dopo che il movimento e finito"
@@ -1650,6 +1691,19 @@ def _costruisci(prompt, casa, notify, io, chiedi):
             if not txt or len(nominati) != 1:
                 return None
             azioni.append({"action": "assist_satellite.announce", "target": {"entity_id": nominati[0]["entity_id"]}, "data": {"message": txt}})
+        elif re.search(r"\ballarme\b", seg) and re.search(r"\b(?:inserisci|inserire|attiva|attivare|arma|armare|disinserisci|disinserire|disattiva|disattivare|disarma|disarmare)\b", seg):
+            pan = [s_["entity_id"] for s_ in casa.states if core._dom(s_["entity_id"]) == "alarm_control_panel" and casa.vivo(s_)]
+            if len(pan) != 1:
+                return None
+            spento = bool(re.search(r"\b(?:disinserisci|disinserire|disattiva|disattivare|disarma|disarmare)\b", seg))
+            modo_ = "away" if re.search(r"\b(?:fuori|away|completo|totale)\b", seg) else "home" if re.search(r"\b(?:a casa|home|presenza)\b", seg) else "night" if re.search(r"\b(?:notte|night|notturn\w+)\b", seg) else None
+            if not spento and not modo_:
+                return None   # "inserisci l'allarme" senza modalita: meglio chiedere
+            resto_ = re.sub(r"\b(?:inserisci|inserire|attiva|attivare|arma|armare|disinserisci|disinserire|disattiva|disattivare|disarma|disarmare|l|lo|la|il|allarme|in|modalita|di|a casa|home|presenza|fuori|away|completo|totale|notte|night|notturna|notturno|e|ed)\b", " ", seg)
+            if _resto(resto_):
+                return None
+            avv.append("allarme: se il tuo pannello chiede un codice, aggiungi `code` all'azione")
+            azioni.append({"action": "alarm_control_panel.alarm_disarm" if spento else "alarm_control_panel.alarm_arm_" + modo_, "target": {"entity_id": pan[0]}})
         elif re.search(r"\bmetti in pausa (?:il |l')?(?:robot|aspirapolvere)", seg):
             rb = [s_["entity_id"] for s_ in casa.states if core._dom(s_["entity_id"]) == "vacuum" and casa.vivo(s_)]
             if len(rb) != 1 or _resto(re.sub(r"\b(?:metti|in|pausa|robot|aspirapolvere)\b", " ", seg)):
@@ -1949,6 +2003,13 @@ def _testo_evento(tr, casa, originale):
                                   " ".join("%s %s" % (v, {"minutes": "minuti", "seconds": "secondi", "hours": "ore"}[k]) for k, v in d.items()))
         return "%s: %s da %s" % (casa.nome(e), {"on": "stato acceso", "off": "stato spento", "open": "stato aperto", "closed": "stato chiuso"}.get(t["to"], t["to"]),
                                " ".join("%s %s" % (v, {"minutes": "minuti", "seconds": "secondi", "hours": "ore"}[k]) for k, v in d.items()))
+    if t.get("trigger") == "state" and e in casa.by and t.get("to") in ("on", "open"):
+        cl, n = casa.classe(casa.by[e]), casa.nome(e)
+        testo_ = {"moisture": "Perdita d'acqua rilevata: %s", "smoke": "Fumo rilevato: %s", "gas": "Gas rilevato: %s", "motion": "Movimento: %s", "occupancy": "Presenza: %s"}.get(cl)
+        if testo_:
+            return testo_ % n
+        if cl in ("door", "window", "garage", "garage_door", "gate", "opening") or e.startswith("cover."):
+            return "%s: aperto" % n
     return "Yamlic: " + originale[:100]
 
 

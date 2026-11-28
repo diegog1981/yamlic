@@ -275,7 +275,7 @@ def text_of(res):
     return res["choices"][0]["message"]["content"]
 
 
-VERSIONE = "0.4.56"
+VERSIONE = "0.4.57"
 _RETE = {"t": 0, "v": None}
 
 
