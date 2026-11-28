@@ -738,7 +738,7 @@ def evento(testo, casa, io, avv):
                 raise Domanda("riscrivi:" + t, "Ho piu sensori di potenza (%s): scrivi quale, per esempio \"la potenza della lavatrice supera 2000 watt\"." % ", ".join(casa.nome(e) for e in pot[:4]), riscrivi=True)
             return None
         return fine({"trigger": "numeric_state", "entity_id": pot[0], ("below" if re.search(r"sotto", m.group(1)) else "above"): int(m.group(2))})
-    m = re.fullmatch(r"(?:se |quando )?(?:(?:il |un )?sensore (?:di |dell')?(acqua|fumo|gas|allagamento|perdite|perdita)(?: d'acqua| di gas)? )?(?:rileva|rilevano|segnala|scatta|suona|si attiva|c'e')(?: (?:una |un |del |dell')?(perdita(?: d'acqua| di gas)?|allagamento|acqua|fumo|gas))?", t)
+    m = re.fullmatch(r"(?:se |quando )?(?:(?:il |un )?sensore (?:di |dell')?(acqua|fumo|gas|allagamento|perdite|perdita)(?: d'acqua| di gas)? )?(?:rileva|rilevano|segnala|scatta|suona|si attiva|c'e'|si rileva|viene rilevat[ao]|e' rilevat[ao]|e' stat[ao] rilevat[ao])(?: (?:una |un |del |dell')?(perdita(?: d'acqua| di gas)?|allagamento|acqua|fumo|gas))?", t)
     if m and (m.group(1) or m.group(2)):
         cosa_ = " ".join(x for x in (m.group(1), m.group(2)) if x)
         classe_ = "smoke" if "fumo" in cosa_ else "gas" if "gas" in cosa_ else "moisture"
@@ -1181,8 +1181,14 @@ def parlato(p):
     p = re.sub(r"\bdal (%s) al (%s)\b" % ("|".join(_g), "|".join(_g)), _range, p)
     p = re.sub(r"^(?:modalita|scena|routine) [\w ]+?: ?", "scena: ", p)
     p = re.sub(r"\b(si (?:apre|chiude|accende|spegne|attiva)|scatta|rileva\w*) (?:ma )?solo (?=dopo le|prima delle|di notte|di giorno|dopo il tramonto|dopo l'alba)", r"\1 ", p)
-    p = re.sub(r"^se (?=non c'e' (?:piu )?(?:movimento|nessuno|presenza)|qualcuno (?:entra|esce|arriva|rientra))", "quando ", p)
+    p = re.sub(r"^(.+?(?<!solo)(?<!anche)(?<!e)),? se ((?:\S+ ){1,4}(?:resta|rimane|restano) (?:acces|spent|apert|chius)\w+ (?:per|piu di|oltre) \d+ \w+|c'e' (?:una |un )?(?:perdita|fumo|gas|allagamento)(?: d'acqua)?|non c'e' (?:piu )?(?:movimento|nessuno)(?: in casa)?)$", r"quando \2, \1", p)
+    p = re.sub(r"^se (?=non c'e' (?:piu )?(?:movimento|nessuno|presenza)|qualcuno (?:entra|esce|arriva|rientra)|c'e' (?:una |un )?(?:perdita|fumo|gas|allagamento)|(?:\\S+ ){1,4}(?:resta|rimane|restano) (?:acces|spent|apert|chius)\\w+ per )", "quando ", p)
     p = re.sub(r"\b(?:la |il |l')?(lavatrice|lavastoviglie|asciugatrice|forno|boiler|scaldabagno|frigo\w*|congelatore) (?:consuma|assorbe) (meno|piu) di (\d+)", lambda x: "la potenza %s %s %s %s" % ("della" if x.group(1)[-1] == "a" or x.group(1).endswith("trice") else "del", x.group(1), "scende sotto" if x.group(2) == "meno" else "supera", x.group(3)), p)
+    p = re.sub(r"\b(resta|rimane|resto|e') (acces[ao]|spent[ao]|apert[ao]|chius[ao]) (?:per )?(?:piu di|oltre|almeno) (\d+ (?:second|minut|or)\w+)", r"\1 \2 per \3", p)
+    p = re.sub(r"^((?:%s)\w* )(.+?) dopo (\d+ (?:minut|second|or)\w+) che (?:e' stat[ao]|e'|si e') (acces[ao]|spent[ao]|apert[ao]|chius[ao])$" % _V, r"quando \2 resta \4 per \3, \1\2", p)
+    p = re.sub(r"\bgiorn[oi] (feriali|lavorativi)\b", r"giorni \1", p)
+    p = re.sub(r"\bogni giorni (feriali|lavorativi)\b", r"nei giorni \1", p)
+    p = re.sub(r"\bogni giorno (feriale|lavorativo)\b", "nei giorni feriali", p)
     p = re.sub(r"\bdei giorni (feriali|lavorativi)\b", r"nei giorni \1", p)
     p = re.sub(r"\b(?:abbassa|alza|porta|regola)(?:re)? (la stufa|il termostato|il condizionatore|il riscaldamento|la caldaia|il climatizzatore|il radiatore) (a \d{1,2}(?:[.,]5)? gradi)", r"imposta \1 \2", p)
     p = re.sub(r"\b(?:quando|se) (.+?) sono (acces[ae]|spent[ae]|apert[ae]|chius[ae]) da (?:piu di |almeno |oltre )?(\d+ (?:minut|second|or)\w+)", lambda x: "quando %s restano %s per %s" % (x.group(1), x.group(2), x.group(3)), p)
