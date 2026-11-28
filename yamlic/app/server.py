@@ -275,7 +275,7 @@ def text_of(res):
     return res["choices"][0]["message"]["content"]
 
 
-VERSIONE = "0.4.55"
+VERSIONE = "0.4.56"
 _RETE = {"t": 0, "v": None}
 
 
@@ -391,7 +391,7 @@ def _proponi(d, prompt, states, persona):
     try:
         r = _genera_uno(prompt, None, persona, True, states, micro_chiamata=True)
         y = r.get("yaml")
-        if not y or not (r.get("controllo") or {}).get("ok") or core.blocco(y, prompt, states) or not core.coerente(y, prompt) or core.validate(y, {s["entity_id"] for s in states}, prompt):
+        if not y or not (r.get("controllo") or {}).get("ok") or core.blocco(y, prompt, states) or not core.coerente(y, prompt, states) or core.validate(y, {s["entity_id"] for s in states}, prompt):
             return
         testo = " / ".join(x.strip() for x in racconto.racconta(y, states).splitlines() if x.strip())
         d["opzioni"] = [{"valore": {"yaml_ai": y}, "nome": "Si, intendevo questo", "dettaglio": testo}]
@@ -584,7 +584,7 @@ def generate(prompt, scelte=None, persona="", salta=False, stati=None, risposte=
         tutti = {x["entity_id"]: x for x in _stati(stati, grezzi=True)}
         tutti.update({x["entity_id"]: x for x in _stati(stati, prompt)})   # con le tue scelte (stanza, cos'e, soprannome)
         motivi = core.blocco(r["yaml"], prompt + " " + " ".join(str((v or {}).get("testo") or "") for v in (risposte or {}).values() if isinstance(v, dict)), list(tutti.values()), usate)
-        if ((r.get("stats") or {}).get("via") or "") != "regole locali" and not usate and not core.coerente(r["yaml"], prompt):
+        if ((r.get("stats") or {}).get("via") or "") != "regole locali" and not usate and not core.coerente(r["yaml"], prompt, list(tutti.values())):
             motivi.append("l'automazione non corrisponde a quello che hai chiesto")
         if motivi and not (usate and all("non c'entra" in m for m in motivi)):
             return {"error": "Non sono riuscito a creare un'automazione affidabile, quindi non te la do. Prova a riscrivere la richiesta", "problems": motivi}
@@ -680,7 +680,7 @@ def _generate(prompt, scelte, persona, salta, stati, risposte, salta_micro):
                     try:   # stesso controllo di sicurezza che fa generate() dopo: se non regge, resta la domanda mirata
                         tutti = {x["entity_id"]: x for x in _stati(stati, grezzi=True)}
                         tutti.update({x["entity_id"]: x for x in _stati(stati, prompt)})
-                        if core.blocco(r2["yaml"], prompt, list(tutti.values()), []) or not core.coerente(r2["yaml"], prompt):
+                        if core.blocco(r2["yaml"], prompt, list(tutti.values()), []) or not core.coerente(r2["yaml"], prompt, list(tutti.values())):
                             return r
                     except Exception:
                         return r

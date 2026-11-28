@@ -1826,7 +1826,7 @@ def blocco(y, prompt, states, scelte=()):
     return list(dict.fromkeys(motivi))
 
 
-def coerente(y, prompt):
+def coerente(y, prompt, states=None):
     """La proposta dell'AI deve parlare di quello che hai chiesto (e non aggiungere eventi mai detti)."""
     p = " ".join(prompt.lower().replace("’", "'").split())
     t = y[y.find("triggers:"):]
@@ -1839,6 +1839,11 @@ def coerente(y, prompt):
                    (r"una (?:sola )?volta (?:al giorno|ogni giorno|al dì|al di)|solo una volta", r"last_triggered|trigger\.")):
         if re.search(rx, p) and not re.search(ok, t):
             return False
+    if states and re.search(r"moviment|si muove", p):
+        cl = {s["entity_id"]: (s.get("attributes") or {}).get("device_class") for s in states}
+        tr = [e for e in re.findall(r"binary_sensor\.[\w]+", t) if e in cl]
+        if tr and not any(cl[e] in ("motion", "occupancy", "presence", "moving") for e in tr) and not any(re.search(r"moviment|motion|presenz|\bpir\b|occupanc", e) for e in tr):
+            return False   # "movimento" scritto, ma il trigger e un sensore porta/finestra
     if "zone.home" in t and not re.search(r"nessuno|qualcuno|tutti|casa|\besco|escono|torn|rientr|arriv|via\b|vacanza|presenza", p):
         return False
     if "zone.home" in t:
@@ -1855,7 +1860,7 @@ def coerente(y, prompt):
         return False   # dopo le 23 E prima dell'alba insieme non e mai vero (serve OR)
     if re.search(r"\bfinch[eé] non\b|\bfino a quando\b|\bfinch[eé] (?:e|è|resta|rimane)\b|\bripet\w* (?:ogni|la notifica|l'avviso)|\bogni \d+ (?:second|minut|or)\w* finch[eé]", p) and not re.search(r"\brepeat:|wait_for_trigger|wait_template|\buntil:|\bwhile:|timer\.", t):
         return False   # "ripeti ogni 5 minuti finche non chiudo" richiede un ciclo
-    if re.search(r"poca luce|scarsa luce|poca luminosita|troppo buio|\bluminosita\b", p) and not re.search(r"illuminance|lux|luminosit|sun\.|sun\b|after:|before:", t):
+    if re.search(r"poca luce|scarsa luce|poca luminosita|troppo buio|\bluminosit[aà]\b", p) and not re.search(r"illuminance|lux|luminosit|sun\.|sun\b|after:|before:", t):
         return False
     if re.search(r"robot|aspirapolvere", p) and re.search(r"finit|fermat|bloccat", p) and not re.search(r"trigger: state\n\s*entity_id: vacuum", t):
         return False

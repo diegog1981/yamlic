@@ -587,6 +587,9 @@ def _luminosita(m, casa, t):
     if m.group(1):
         parole = _resto(m.group(1))
         cand = [e for e in cand if parole and all(any(re.search(r"\b%s\b" % g, casa.testo(next(x for x in casa.states if x["entity_id"] == e))) for g in core.room_words(w)) for w in parole)]
+    if len(cand) > 1 and getattr(casa, "domande", False):
+        nomi = ", ".join(casa.nome(e) for e in cand[:4])
+        raise Domanda("riscrivi:" + t, "Ho piu sensori di luminosita (%s): scrivi quale, per esempio \"la luminosita del soggiorno scende sotto 20\"." % nomi, riscrivi=True)
     if len(cand) != 1:
         if not cand:
             _manca(casa, t, "un sensore di luminosita%s" % ((" in " + m.group(1)) if m.group(1) else ""), "per esempio un orario, oppure il buio (dopo il tramonto)")
