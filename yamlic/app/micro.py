@@ -679,6 +679,19 @@ def evento(testo, casa, io, avv):
         if not e and not _n_binari(casa, ("motion", "occupancy"), dove):
             _manca(casa, t, "un sensore di movimento%s" % ((" in " + dove) if dove else ""), "per esempio usa la presenza di una persona, oppure un orario")
         return fine({"trigger": "state", "entity_id": e, "to": "on" if m else "off"}) if e else None
+    ma_ = re.fullmatch(r"(?:il |l')?(?:allarme|antifurto) (?:(?:viene |si |e' |e )?(scatta|suona|scattato|e' scattato|va in allarme|si attiva)|(?:viene |e' |e |si )?(inserito|attivato|armato|disinserito|disattivato|disarmato|inserisce|disinserisce))", t)
+    if ma_:
+        al = [s_["entity_id"] for s_ in casa.states if core._dom(s_["entity_id"]) == "alarm_control_panel"]
+        if len(al) != 1:
+            if not al:
+                _manca(casa, t, "un allarme (alarm_control_panel)", "per esempio usa la presenza di una persona")
+            return None
+        w = ma_.group(1) or ma_.group(2)
+        if ma_.group(1) and w != "si attiva":
+            return fine({"trigger": "state", "entity_id": al[0], "to": "triggered"})
+        if w.startswith("dis"):
+            return fine({"trigger": "state", "entity_id": al[0], "to": "disarmed"})
+        return fine({"trigger": "state", "entity_id": al[0], "to": ["armed_away", "armed_home", "armed_night"]})
     if re.fullmatch(r"(?:il )?(?:robot|aspirapolvere)(?: aspirapolvere)? (?:si (?:e' |e )?)?(?:e' |e )?(?:fermato|ferma|bloccato|blocca)", t):
         rb = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) == "vacuum" and casa.vivo(s)]
         if len(rb) != 1:
@@ -1167,6 +1180,7 @@ def parlato(p):
         return "ogni " + " e ".join(l)
     p = re.sub(r"\bdal (%s) al (%s)\b" % ("|".join(_g), "|".join(_g)), _range, p)
     p = re.sub(r"^(?:modalita|scena|routine) [\w ]+?: ?", "scena: ", p)
+    p = re.sub(r"\bdei giorni (feriali|lavorativi)\b", r"nei giorni \1", p)
     p = re.sub(r"\b(?:abbassa|alza|porta|regola)(?:re)? (la stufa|il termostato|il condizionatore|il riscaldamento|la caldaia|il climatizzatore|il radiatore) (a \d{1,2}(?:[.,]5)? gradi)", r"imposta \1 \2", p)
     p = re.sub(r"\b(?:quando|se) (.+?) sono (acces[ae]|spent[ae]|apert[ae]|chius[ae]) da (?:piu di |almeno |oltre )?(\d+ (?:minut|second|or)\w+)", lambda x: "quando %s restano %s per %s" % (x.group(1), x.group(2), x.group(3)), p)
     p = re.sub(r"\b(accendi|apri) ((?:(?!\bdal\b|\bdalle\b).)+?) (dal tramonto|dall'alba|dalle [\d:.]+) (?:alle|all'|fino alle|fino al) ([\d:.]+|alba|tramonto)\b", lambda x: "%s %s %s e alle %s %s %s" % ({"dal tramonto": "al tramonto", "dall'alba": "all'alba"}.get(x.group(3), "alle " + x.group(3).replace("dalle ", "")), x.group(1), x.group(2), x.group(4), {"accendi": "spegni", "apri": "chiudi"}[x.group(1)], x.group(2)), p)
