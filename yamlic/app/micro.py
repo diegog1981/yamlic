@@ -1164,6 +1164,13 @@ def parlato(p):
     p = re.sub(r"\b(quando|appena|se) (suona|scatta|si attiva|parte) (?:il |l')(allarme|antifurto|sirena)\b", lambda x: "%s l'%s %s" % (x.group(1), "allarme" if x.group(3) == "sirena" else x.group(3), "scatta" if x.group(2) in ("suona", "parte") else x.group(2)), p)
     p = re.sub(r"\bquando il sole (?:e'|va) sotto (?:l')?orizzonte\b", "al tramonto", p)
     p = re.sub(r"\b((?:quando|appena|se) (?!qualcuno|nessuno)[^,]+?[a-z]) e (?:io )?non (?:ci sono|sono a casa|sono in casa)\b", r"\1, ma solo se non sono a casa", p)
+    p = re.sub(r"\bil sensore (?:della|di|del|dello|dell') ?(?=porta|finestra|portone|garage|cancello)", "la ", p) if re.search(r"\bsensore (?:della|di|del|dello|dell') ?(?:porta|finestra|portone|garage|cancello)", p) else p
+    p = re.sub(r"\bfaccio buio\b", "fa buio", p)
+    p = re.sub(r"\bquando fa buio e (c'e' movimento.*|non c'e' movimento.*)$", r"quando \1, ma solo se e' buio", p)
+    p = re.sub(r"\b(\d+(?:[.,]\d+)?) ?kw\b", lambda x: "%d watt" % round(float(x.group(1).replace(",", ".")) * 1000), p)
+    p = re.sub(r"\b(?:il )?consumo(?: (?:della|di|in|totale della) casa| totale)? (?=(?:supera|e' sopra|scende sotto|e' sotto|va sotto|va sopra))", "la potenza della casa ", p)
+    p = re.sub(r"\b(?:il )?consumo (?:del|della|dell'|dello) (\w+) (?=(?:supera|e' sopra|scende sotto|e' sotto))", lambda x: "la potenza %s %s " % ("della" if x.group(1).endswith(("a", "trice")) else "del", x.group(1)), p)
+    p = re.sub(r"\b(?:il )?(fotovoltaico|impianto fotovoltaico|solare|impianto solare) produce (piu|meno) di (\d+)", lambda x: "la potenza del fotovoltaico %s %s" % ("supera" if x.group(2) == "piu" else "scende sotto", x.group(3)), p)
     p = re.sub(r"\b(?:a )?mezzogiorno e mezz[ao]\b", "alle 12:30", p)
     p = re.sub(r"\b(?:a )?mezzanotte e mezz[ao]\b", "alle 0:30", p)
     p = re.sub(r"\bquando sono le (?=\d)", "alle ", p)
@@ -1202,6 +1209,8 @@ def parlato(p):
     p = re.sub(r"^(?:modalita|scena|routine) [\w ]+?: ?", "scena: ", p)
     p = re.sub(r"\b(si (?:apre|chiude|accende|spegne|attiva)|scatta|rileva\w*) (?:ma )?solo (?=dopo le|prima delle|di notte|di giorno|dopo il tramonto|dopo l'alba)", r"\1 ", p)
     p = re.sub(r"^(.+?(?<!solo)(?<!anche)(?<!e)),? se ((?:\S+ ){1,4}(?:resta|rimane|restano) (?:acces|spent|apert|chius)\w+ (?:per|piu di|oltre) \d+ \w+|c'e' (?:una |un )?(?:perdita|fumo|gas|allagamento)(?: d'acqua)?|non c'e' (?:piu )?(?:movimento|nessuno)(?: in casa)?)$", r"quando \2, \1", p)
+    p = re.sub(r"^(.+?(?<!solo)(?<!anche)(?<!e)),? se (la potenza .+? (?:e' sotto|e' sopra|scende sotto|supera|va sotto|va sopra) \d+ watt per \d+ \w+)$", r"quando \2, \1", p)
+    p = re.sub(r"^se (?=la potenza .+? (?:e' sotto|e' sopra|scende sotto|supera) \d+ watt per \d+ )", "quando ", p)
     p = re.sub(r"^se (?=non c'e' (?:piu )?(?:movimento|nessuno|presenza)|l'(?:allarme|antifurto) (?:scatta|suona|si attiva)|qualcuno (?:entra|esce|arriva|rientra)|c'e' (?:una |un )?(?:perdita|fumo|gas|allagamento)|(?:\\S+ ){1,4}(?:resta|rimane|restano) (?:acces|spent|apert|chius)\\w+ per )", "quando ", p)
     p = re.sub(r"\b(?:la |il |l')?(lavatrice|lavastoviglie|asciugatrice|forno|boiler|scaldabagno|frigo\w*|congelatore) (?:consuma|assorbe) (meno|piu) di (\d+)", lambda x: "la potenza %s %s %s %s" % ("della" if x.group(1)[-1] == "a" or x.group(1).endswith("trice") else "del", x.group(1), "scende sotto" if x.group(2) == "meno" else "supera", x.group(3)), p)
     p = re.sub(r"\b(resta|rimane|resto|e') (acces[ao]|spent[ao]|apert[ao]|chius[ao]) (?:per )?(?:piu di|oltre|almeno) (\d+ (?:second|minut|or)\w+)", r"\1 \2 per \3", p)
@@ -1582,6 +1591,9 @@ def _costruisci(prompt, casa, notify, io, chiedi):
     p = " ".join(_n(originale).split()).rstrip(" .!")
     if not p or len(p) > 400:
         return None
+    p = re.sub(r"^ricordami (alle \S+|(?:il|ogni) \w+ alle \S+) (?:di |che )(.+)$", r"\1 manda una notifica con scritto \2", p)
+    p = re.sub(r"^ricordami (?:di |che )(.+?) ((?:il|ogni) \w+ alle \S+|alle \S+|ogni \w+)$", r"\2 manda una notifica con scritto \1", p)
+    p = re.sub(r"^ricordami (alle \S+|(?:il|ogni) \w+ alle \S+) (.+)$", r"\1 manda una notifica con scritto \2", p)
     # il testo di notifiche/annunci non va spezzato: lo metto da parte
     testo_msg = None
     m = re.search(r"\b(?:%s|%s)\b[^,.;]*?\b(che dice|che recita|con scritto|con il testo|con testo|che|dicendo che|dicendo|:|di'|dimmi)\s+" % (_NOTIFICA, _ANNUNCIO), p)
