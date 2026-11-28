@@ -583,6 +583,14 @@ _PIOGGIA_FINE = r"(?:smette|finisce|la smette|ha smesso|e' finito|e' finita) (?:
 _PIOGGIA_INIZIO = r"(?:inizia|comincia|si mette|ricomincia) a piovere|piove|pioviggina|(?:arriva|inizia|comincia) (?:la )?pioggia|(?:c'e'|c'e) (?:la )?pioggia|(?:scoppia|arriva|c'e'|c'e) (?:un |il )?temporale|(?:la )?pioggia (?:inizia|comincia|arriva)"
 
 
+_ESTERNO = {"esterna", "esterno", "fuori", "esterne", "esterni", "esterior"}
+
+
+def _meteo(casa):
+    w = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) == "weather" and casa.vivo(s) and "temperature" in (s.get("attributes") or {})]
+    return w[0] if len(w) == 1 else None
+
+
 _LUM = r"(?:la )?luminosita (?:(?:del |della |dell'|in |nel |nella )(.+?) )?(scende sotto|va sotto|e' sotto|scende a|sale sopra|va sopra|supera|e' sopra) (?:i |il )?(\d+(?:[.,]\d+)?)\s*(?:lux|lx)?"
 
 
@@ -769,6 +777,10 @@ def evento(testo, casa, io, avv):
         cand = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) == "sensor" and casa.vivo(s) and casa.classe(s) == classe
                 and (classe in ("power", "battery") or not re.search(r"batter|\bcpu\b|chip|processor|\besp\b|dispositivo|device|interna", casa.testo(s)))
                 and parole and all(any(re.search(r"\b%s\b" % g, casa.testo(s)) for g in core.room_words(w)) for w in parole)]
+        if not cand and classe == "temperature" and parole and set(parole) <= _ESTERNO and _meteo(casa):
+            v = float(m.group(4).replace(",", ".")); v = int(v) if v == int(v) else v
+            avv.append("temperatura esterna: uso la previsione del meteo (attributo temperature), non un sensore")
+            return fine({"trigger": "numeric_state", "entity_id": _meteo(casa), "attribute": "temperature", ("below" if "sotto" in m.group(3) or "meno" in m.group(3) else "above"): v})
         if len(cand) != 1:
             if not cand:
                 avv.append("nessun sensore di %s in \"%s\"" % (m.group(1), m.group(2)))
@@ -840,6 +852,10 @@ def condizione(testo, casa, avv):
         cand = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) == "sensor" and casa.vivo(s) and casa.classe(s) == classe
                 and (classe in ("power", "battery") or not re.search(r"batter|\bcpu\b|chip|processor|\besp\b|dispositivo|device|interna", casa.testo(s)))
                 and parole and all(any(re.search(r"\b%s\b" % g, casa.testo(s)) for g in core.room_words(w)) for w in parole)]
+        if not cand and classe == "temperature" and parole and set(parole) <= _ESTERNO and _meteo(casa):
+            v = float(mt.group(4).replace(",", ".")); v = int(v) if v == int(v) else v
+            avv.append("temperatura esterna: uso la previsione del meteo (attributo temperature), non un sensore")
+            return {"condition": "numeric_state", "entity_id": _meteo(casa), "attribute": "temperature", ("below" if re.search(r"sotto|meno|scende|al di sotto", t) else "above"): v}
         if not cand:
             _manca(casa, t, "un sensore di %s in %s" % (mt.group(1), mt.group(2)), "per esempio un orario, oppure un altro sensore")
             return None
@@ -1036,6 +1052,13 @@ def tempi(seg):
         if not o:
             break
         tr.append({"trigger": "time", "at": o}); seg = _togli(seg, m)
+    m = re.search(r"\bogni (?:(\d+) )?(minut[oi]|ore|ora)\b(?! finche)", seg)
+    if m and not tr:
+        n_ = int(m.group(1) or 1)
+        if m.group(2).startswith("minut") and n_ in (1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30):
+            tr.append({"trigger": "time_pattern", "minutes": "/%d" % n_}); seg = _togli(seg, m)
+        elif not m.group(2).startswith("minut") and n_ in (1, 2, 3, 4, 6, 8, 12):
+            tr.append({"trigger": "time_pattern", "hours": "/%d" % n_}); seg = _togli(seg, m)
     m = re.search(r"\ba (mezzanotte|mezzogiorno)\b", seg)
     if m:
         tr.append({"trigger": "time", "at": "00:00:00" if m.group(1) == "mezzanotte" else "12:00:00"}); seg = _togli(seg, m)
@@ -1133,6 +1156,17 @@ def parlato(p):
     p = re.sub(r"\b((?:apri|chiudi|abbassa|alza|metti|porta)\b[^,]*?\b(?:tapparell|tend|serrand|veneziane)\w*[^,]*?) a meta\b", r"\1 al 50%", p)   # "apri le tapparelle a meta" = posizione 50
     p = re.sub(r"\b(resta|rimane|restano|e') sbloccat([ao])\b", r"\1 apert\2", p)
     p = re.sub(r"(?<!luce )(?<!luci )\b(?:la |il )?(?:porta|portone|basculante) (?:del |di |dello )?garage\b", "il garage", p)
+    p = re.sub(r"\balle (\d{1,2}(?::\d{2})?) ((?:accendi|imposta|metti|porta) (?:la |le |il |i |l')[a-z' ]+?) al (\d{1,3}) ?(?:%|per ?cento) e alle (\d{1,2}(?::\d{2})?) al (\d{1,3}) ?(?:%|per ?cento)", r"alle \1 \2 al \3% e alle \4 \2 al \5%", p)
+    p = re.sub(r"^se (non sono a casa|non c'e nessuno a casa|non c'e nessuno|la casa e vuota) e (?:inizia a piovere|piove|comincia a piovere)\b", r"quando inizia a piovere, ma solo se \1", p)
+    p = re.sub(r"^se (?:il |la |lo )?((?:garage|cancello|portone|porta|finestra)(?: (?:del|della|dell'|di|d')\s*\w+)?) (?:e'|e|resta|rimane) apert[oa] (dopo le \d{1,2}(?::\d{2})?|prima delle \d{1,2}(?::\d{2})?|di notte)", r"quando \1 si apre, ma solo se \2", p)
+    p = re.sub(r"\b(accendi|metti|imposta|porta|regola) (.+?) (al \d{1,3} ?(?:%|per ?cento)) e (alle? [\d:.]+|all'alba|al tramonto) (?:portala|portalo|portale|portali|mettila|mettilo|mettile|mettili|impostala|impostalo|regolala|regolalo) (al \d{1,3} ?(?:%|per ?cento))", r"\1 \2 \3 e \4 \1 \2 \5", p)
+    p = re.sub(r"\b(?:fuori|all'esterno) (?:fa|ci sono) (?:piu|più) di (\d+)(?: gradi)?", r"la temperatura esterna supera \1 gradi", p)
+    p = re.sub(r"\b(?:fuori|all'esterno) (?:fa|ci sono) meno di (\d+)(?: gradi)?", r"la temperatura esterna scende sotto \1 gradi", p)
+    p = re.sub(r"\b(al tramonto|all'alba) meno (\d+) (minut\w+|or\w+)", lambda x: "%s %s prima %s" % (x.group(2), x.group(3), "del tramonto" if "tramonto" in x.group(1) else "dell'alba"), p)
+    p = re.sub(r"\b(al tramonto|all'alba) (?:piu|più) (\d+) (minut\w+|or\w+)", lambda x: "%s %s dopo %s" % (x.group(2), x.group(3), "il tramonto" if "tramonto" in x.group(1) else "l'alba"), p)
+    p = re.sub(r"^((?:%s)\w* )(.+?) se (?:e'|e) (acces[ao]|spent[ao]|apert[ao]|chius[ao]) da (?:piu di |almeno |oltre )?(\d+ (?:minut|second|or)\w+)$" % _V, r"quando \2 resta \3 per \4, \1\2", p)
+    p = re.sub(r"\b(?:se|quando) (.+?) (?:e'|e) (acces[ao]|spent[ao]|apert[ao]|chius[ao]) da (?:piu di |almeno |oltre )?(\d+ (?:minut|second|or)\w+)", r"quando \1 resta \2 per \3", p)
+    p = re.sub(r"^(?:buonanotte|buon ?giorno|buonasera|buona notte)[ ,:]+", "", p)
     p = re.sub(r"\btra (?:la )?mezzanotte e le (\d{1,2}(?:[:.]\d{2})?)", r"dalle 0 alle \1", p)
     p = re.sub(r"\btra le (\d{1,2}(?:[:.]\d{2})?) e (?:la )?mezzanotte", r"dalle \1 alle 0", p)
     p = re.sub(r"^se (?=(?:(?:il |un )?sensore (?:di |dell')?\w+ )?(?:rileva|rilevano|segnala|scatta|suona|si attiva|si apre|si chiude|arriva|arrivo|esco|torno|rientro|premo)\b)", "quando ", p)
@@ -1464,6 +1498,10 @@ def costruisci(prompt, states, notify=(), io="", chiedi=None, risposte=None, dom
     if rep:
         prompt = prompt.strip()[:rep.start()]
     try:
+        if re.search(r"\s(?:tra|fra) \d+ (?:minut|second|or)\w*\s*$", prompt, re.I) and not re.search(r"\b(?:quando|appena|se|dopo|alle|al)\b", prompt, re.I):
+            raise Domanda("riscrivi:relativo", "\"%s\" dipende da quando avvii l'automazione, e un'automazione parte da un evento. Scrivi l'orario preciso (\"alle 21:30 spegni la luce\") oppure l'evento (\"quando esco di casa, dopo 10 minuti spegni la luce\")." % " ".join(prompt.split()[-3:]), riscrivi=True)
+        if re.match(r"\s*(?:tra|fra|entro) (?:\d+|un|mezz'ora|un'ora)\b", prompt, re.I) and re.search(r"(?:minut|second|\bor[ae]\b|mezz'ora|un'ora)", prompt[:30], re.I):
+            raise Domanda("riscrivi:relativo", "\"%s\" dipende da quando avvii l'automazione, e un'automazione parte da un evento. Scrivi l'orario preciso (\"alle 21:30 spegni la luce\") oppure l'evento (\"quando esco di casa, dopo 10 minuti spegni la luce\")." % " ".join(prompt.split()[:3]), riscrivi=True)
         if re.search(r"\bprima (?:che (?:mi )?svegli\w*|della sveglia|di svegliarmi|che suoni la sveglia)", prompt, re.I):
             raise Domanda("riscrivi:sveglia", "Non so a che ora ti svegli e non posso saperlo prima. Riscrivi la frase con l'orario gia calcolato, per esempio: se ti svegli alle 7 e vuoi la stufa un'ora prima, \"alle 6 accendi la stufa\".", riscrivi=True)
         r = presenza(prompt, casa) or scena(prompt, casa, notify, io, chiedi) or _costruisci(prompt, casa, notify, io, chiedi)
@@ -1702,6 +1740,14 @@ def _costruisci(prompt, casa, notify, io, chiedi):
             if not txt or len(nominati) != 1:
                 return None
             azioni.append({"action": "assist_satellite.announce", "target": {"entity_id": nominati[0]["entity_id"]}, "data": {"message": txt}})
+        elif re.search(r"\b(?:apri|riapri|chiudi|richiudi)\b (?:il |la |lo )?(?:(?:portone|basculante|porta)(?: del)? )?garage\b|\b(?:apri|riapri|chiudi|richiudi)\b (?:il |lo )?(?:portone|basculante)\b", seg):
+            cov = [s_["entity_id"] for s_ in casa.states if core._dom(s_["entity_id"]) == "cover" and casa.vivo(s_) and (casa.classe(s_) in ("garage", "garage_door") or re.search(r"garage|basculante|portone", casa.testo(s_)))]
+            if len(cov) != 1:
+                return None
+            resto_ = re.sub(r"\b(?:apri|riapri|chiudi|richiudi|il|la|lo|portone|basculante|porta|del|garage|e|ed)\b", " ", seg)
+            if _resto(resto_):
+                return None
+            azioni.append({"action": "cover." + ("open_cover" if re.search(r"\b(?:apri|riapri)\b", seg) else "close_cover"), "target": {"entity_id": cov[0]}})
         elif re.search(r"\ballarme\b", seg) and re.search(r"\b(?:inserisci|inserire|attiva|attivare|arma|armare|disinserisci|disinserire|disattiva|disattivare|disarma|disarmare)\b", seg):
             pan = [s_["entity_id"] for s_ in casa.states if core._dom(s_["entity_id"]) == "alarm_control_panel" and casa.vivo(s_)]
             if len(pan) != 1:
@@ -1997,6 +2043,8 @@ def _testo_evento(tr, casa, originale):
     e = t.get("entity_id", "")
     if t.get("trigger") == "numeric_state" and ("lavatrice" in e or "lavastoviglie" in e or "asciugatrice" in e):
         return "%s: ciclo finito" % casa.nome(e).rsplit(" ", 1)[0]
+    if t.get("trigger") == "numeric_state" and t.get("attribute") == "temperature" and e.startswith("weather."):
+        return "Temperatura esterna: %s %s °C" % ("sotto" if "below" in t else "sopra", t.get("below", t.get("above")))
     if t.get("trigger") == "numeric_state" and e and e != "zone.home" and ("below" in t or "above" in t) and e in casa.by:
         u = (casa.by[e].get("attributes") or {}).get("unit_of_measurement", "")
         v = t.get("below", t.get("above"))
@@ -2009,6 +2057,12 @@ def _testo_evento(tr, casa, originale):
         if t["to"] in ("locked", "unlocked"):
             return "%s %s da %s" % (n, "sbloccata" if t["to"] == "unlocked" else "bloccata",
                                   " ".join("%s %s" % (v, {"minutes": "minuti", "seconds": "secondi", "hours": "ore"}[k]) for k, v in d.items()))
+        _un = lambda k, v: ({"minutes": ("minuto", "minuti"), "seconds": ("secondo", "secondi"), "hours": ("ora", "ore")}[k][0 if v == 1 else 1])
+        _dur = " ".join("%s %s" % (v, _un(k, v)) for k, v in d.items())
+        if e.startswith(("light.", "switch.")) and t["to"] in ("on", "off"):
+            return "%s %s da %s" % (n, "acceso" if t["to"] == "on" else "spento", _dur)
+        if e.startswith("cover.") and t["to"] in ("open", "closed"):
+            return "%s %s da %s" % (n, "aperto" if t["to"] == "open" else "chiuso", _dur)
         if t["to"] in ("on", "off") and re.search(r"\b(porta|finestra|garage|sportello|cancello|portone|basculante)\b", n.lower()):
             return "%s %s da %s" % (n, ("aperta" if re.search(r"\b(porta|finestra)\b", n.lower()) else "aperto") if t["to"] == "on" else ("chiusa" if re.search(r"\b(porta|finestra)\b", n.lower()) else "chiuso"),
                                   " ".join("%s %s" % (v, {"minutes": "minuti", "seconds": "secondi", "hours": "ore"}[k]) for k, v in d.items()))
