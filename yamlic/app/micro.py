@@ -10,7 +10,8 @@ import core
 GIORNI_IT = {"lunedi": "mon", "martedi": "tue", "mercoledi": "wed", "giovedi": "thu", "venerdi": "fri", "sabato": "sat", "domenica": "sun"}
 FERIALI, WEEKEND = ["mon", "tue", "wed", "thu", "fri"], ["sat", "sun"]
 STANZE = ("soggiorno", "salotto", "salone", "living", "cucina", "bagno", "cameretta", "camera", "giardino", "esterno", "ingresso",
-          "corridoio", "studio", "mansarda", "taverna", "lavanderia", "terrazzo", "balcone", "garage", "cantina", "ufficio", "veranda", "isola", "tavolo", "scale", "scala")
+          "corridoio", "studio", "mansarda", "taverna", "lavanderia", "terrazzo", "balcone", "garage", "cantina", "ufficio", "veranda", "isola", "tavolo", "scale", "scala",
+          "patio", "portico", "cortile", "box", "disimpegno", "pianerottolo", "sgabuzzino", "dispensa", "sottotetto", "soffitta", "ripostiglio", "androne", "atrio", "loggia", "tettoia", "piscina", "orto", "entrata")
 VERBI = {"accend": "turn_on", "riaccend": "turn_on", "spegn": "turn_off", "apr": "open_cover", "riapr": "open_cover", "alz": "open_cover",
          "chiud": "close_cover", "richiud": "close_cover", "abbass": "close_cover",
          "avvia": "start", "riavvia": "start", "ferma": "stop", "blocca": "lock", "sblocca": "unlock"}
@@ -290,8 +291,8 @@ def simile(testo, casa):
 
 # ---------- gruppi di bersagli ("le luci del giardino e la tv del soggiorno") ----------
 _COSE = r"(luc[ei]|lampade?|lampadina|faretti|illuminazione|tende?|tapparell[ae]|serrand[ae]|tv|tele|televisione|televisore)"
-_APPARECCHI = r"(?:ventilatore|ventola|serratura|robot aspirapolvere|robot|aspirapolvere|termostato|climatizzatore|condizionatore|riscaldamento)"
-_DOM_APP = {"vent": "fan", "serr": "lock", "robo": "vacuum", "aspi": "vacuum", "term": "climate", "clim": "climate", "cond": "climate", "risc": "climate"}
+_APPARECCHI = r"(?:ventilatore|ventola|serratura|robot aspirapolvere|robot|aspirapolvere|termostato|climatizzatore|condizionatore|riscaldamento|stufa|caldaia|radiatore|pompa di calore)"
+_DOM_APP = {"vent": "fan", "serr": "lock", "robo": "vacuum", "aspi": "vacuum", "term": "climate", "clim": "climate", "cond": "climate", "risc": "climate", "stuf": "climate", "cald": "climate", "radi": "climate", "pomp": "climate"}
 
 
 def apparecchi(frase, casa, avv):
@@ -1041,7 +1042,12 @@ def tempi(seg):
     m = re.search(r"\b(?:(?:nel|il|solo nel|ogni)\s+(?:weekend|fine settimana)|(?:il )?sabato e (?:la )?domenica)\b", seg)
     if m:
         giorni, seg = WEEKEND, _togli(seg, m)
-    mm = re.search(r"\b(?:il|ogni) (%s) e (?:il |la )?(%s)\b" % ("|".join(GIORNI_IT), "|".join(GIORNI_IT)), seg)
+    G_ = "|".join(GIORNI_IT)
+    ml = re.search(r"\b(?:il|ogni|di) ((?:%s)(?:,? (?:e )?(?:il |la )?(?:%s))+)\b" % (G_, G_), seg)
+    if ml and not giorni:
+        giorni = [GIORNI_IT[g] for g in re.findall(G_, ml.group(1))]
+        seg = _togli(seg, ml)
+    mm = re.search(r"\b(?:il|ogni) (%s) e (?:il |la )?(%s)\b" % (G_, G_), seg)
     if mm and not giorni:
         giorni, seg = [GIORNI_IT[mm.group(1)], GIORNI_IT[mm.group(2)]], _togli(seg, mm)
     m = re.search(r"\b(?:ogni|il|la|solo il|solo la|di)\s+(%s)\b" % "|".join(GIORNI_IT), seg)
@@ -1124,6 +1130,8 @@ def parlato(p):
     p = re.sub(r"\b((?:apri|chiudi|abbassa|alza|metti|porta)\b[^,]*?\b(?:tapparell|tend|serrand|veneziane)\w*[^,]*?) a meta\b", r"\1 al 50%", p)   # "apri le tapparelle a meta" = posizione 50
     p = re.sub(r"\b(resta|rimane|restano|e') sbloccat([ao])\b", r"\1 apert\2", p)
     p = re.sub(r"(?<!luce )(?<!luci )\b(?:la |il )?(?:porta|portone|basculante) (?:del |di |dello )?garage\b", "il garage", p)
+    p = re.sub(r"\btra (?:la )?mezzanotte e le (\d{1,2}(?:[:.]\d{2})?)", r"dalle 0 alle \1", p)
+    p = re.sub(r"\btra le (\d{1,2}(?:[:.]\d{2})?) e (?:la )?mezzanotte", r"dalle \1 alle 0", p)
     p = re.sub(r"^se (?=(?:(?:il |un )?sensore (?:di |dell')?\w+ )?(?:rileva|rilevano|segnala|scatta|suona|si attiva|si apre|si chiude|arriva|arrivo|esco|torno|rientro|premo)\b)", "quando ", p)
     p = re.sub(r"\bsi sblocca\b", "si apre", p)   # serratura sbloccata = serratura aperta (stato unlocked)
     p = re.sub(r"^(.+?) (\d+ (?:second\w|minut\w|or[ae])) dopo che (?:il movimento (?:e' )?(?:finito|finisce|cessa|smette)|non c'e' piu movimento)((?: (?:in|nel|nella|nell'|all'|al|alla) [^,]+?)?)((?:,? (?:ma )?solo .+)?)$",
