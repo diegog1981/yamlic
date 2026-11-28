@@ -660,7 +660,7 @@ def evento(testo, casa, io, avv):
         return tr, []
     if re.fullmatch(r"(?:non (?:c'e'|c'e|ce|e') (?:piu )?(?:nessuno)(?: in casa| a casa)?|(?:in )?casa (?:e' |resta |rimane )?vuota|(?:tutti )?(?:escono|sono usciti)(?: di casa)?)", t):
         return fine({"trigger": "numeric_state", "entity_id": "zone.home", "below": 1})
-    if re.fullmatch(r"(?:(?:qualcuno )?(?:torna|rientra|arriva)(?: qualcuno)?(?: a casa| in casa)?)", t):
+    if re.fullmatch(r"(?:(?:qualcuno )?(?:torna|rientra|arriva|entra)(?: qualcuno)?(?: a casa| in casa)?)", t):
         return fine({"trigger": "numeric_state", "entity_id": "zone.home", "above": 0})
     if re.fullmatch(r"(?:esco|vado via)(?: di casa| da casa)?|(?:torno|rientro|arrivo)(?: a casa| in casa)?", t):
         if not io:
@@ -1171,7 +1171,7 @@ def parlato(p):
     p = re.sub(r"(?<!luce )(?<!luci )\b(?:la |il )?(?:porta|portone|basculante) (?:del |di |dello )?garage\b", "il garage", p)
     p = re.sub(r"\balle (\d{1,2}(?::\d{2})?) ((?:accendi|imposta|metti|porta) (?:la |le |il |i |l')[a-z' ]+?) al (\d{1,3}) ?(?:%|per ?cento) e alle (\d{1,2}(?::\d{2})?) al (\d{1,3}) ?(?:%|per ?cento)", r"alle \1 \2 al \3% e alle \4 \2 al \5%", p)
     p = re.sub(r"^se (non sono a casa|non c'e nessuno a casa|non c'e nessuno|la casa e vuota) e (?:inizia a piovere|piove|comincia a piovere)\b", r"quando inizia a piovere, ma solo se \1", p)
-    p = re.sub(r"^se (?:il |la |lo )?((?:garage|cancello|portone|porta|finestra)(?: (?:del|della|dell'|di|d')\s*\w+)?) (?:e'|e|resta|rimane) apert[oa] (dopo le \d{1,2}(?::\d{2})?|prima delle \d{1,2}(?::\d{2})?|di notte)", r"quando \1 si apre, ma solo se \2", p)
+    p = re.sub(r"^se (?:il |la |lo )?((?:garage|cancello|portone|porta|finestra)(?: (?:del|della|dell'|di|d')\s*\w+)?) (?:e'|e|resta|rimane) apert[oa] (dopo le \d{1,2}(?::\d{2})?|prima delle \d{1,2}(?::\d{2})?|di notte)", r"quando \1 si apre \2", p)
     p = re.sub(r"\b(accendi|metti|imposta|porta|regola) (.+?) (al \d{1,3} ?(?:%|per ?cento)) e (alle? [\d:.]+|all'alba|al tramonto) (?:portala|portalo|portale|portali|mettila|mettilo|mettile|mettili|impostala|impostalo|regolala|regolalo) (al \d{1,3} ?(?:%|per ?cento))", r"\1 \2 \3 e \4 \1 \2 \5", p)
     _g = list(GIORNI_IT)
     def _range(x):
@@ -1180,6 +1180,9 @@ def parlato(p):
         return "ogni " + " e ".join(l)
     p = re.sub(r"\bdal (%s) al (%s)\b" % ("|".join(_g), "|".join(_g)), _range, p)
     p = re.sub(r"^(?:modalita|scena|routine) [\w ]+?: ?", "scena: ", p)
+    p = re.sub(r"\b(si (?:apre|chiude|accende|spegne|attiva)|scatta|rileva\w*) (?:ma )?solo (?=dopo le|prima delle|di notte|di giorno|dopo il tramonto|dopo l'alba)", r"\1 ", p)
+    p = re.sub(r"^se (?=non c'e' (?:piu )?(?:movimento|nessuno|presenza)|qualcuno (?:entra|esce|arriva|rientra))", "quando ", p)
+    p = re.sub(r"\b(?:la |il |l')?(lavatrice|lavastoviglie|asciugatrice|forno|boiler|scaldabagno|frigo\w*|congelatore) (?:consuma|assorbe) (meno|piu) di (\d+)", lambda x: "la potenza %s %s %s %s" % ("della" if x.group(1)[-1] == "a" or x.group(1).endswith("trice") else "del", x.group(1), "scende sotto" if x.group(2) == "meno" else "supera", x.group(3)), p)
     p = re.sub(r"\bdei giorni (feriali|lavorativi)\b", r"nei giorni \1", p)
     p = re.sub(r"\b(?:abbassa|alza|porta|regola)(?:re)? (la stufa|il termostato|il condizionatore|il riscaldamento|la caldaia|il climatizzatore|il radiatore) (a \d{1,2}(?:[.,]5)? gradi)", r"imposta \1 \2", p)
     p = re.sub(r"\b(?:quando|se) (.+?) sono (acces[ae]|spent[ae]|apert[ae]|chius[ae]) da (?:piu di |almeno |oltre )?(\d+ (?:minut|second|or)\w+)", lambda x: "quando %s restano %s per %s" % (x.group(1), x.group(2), x.group(3)), p)
