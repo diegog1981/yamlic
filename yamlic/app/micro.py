@@ -788,7 +788,7 @@ def evento(testo, casa, io, avv):
             return None
         v = float(m.group(4).replace(",", ".")); v = int(v) if v == int(v) else v
         return fine({"trigger": "numeric_state", "entity_id": cand[0], ("below" if "sotto" in m.group(3) or "meno" in m.group(3) else "above"): v})
-    m = re.fullmatch(r"(?P<s>.+?) (?:resta|rimane|e') (?P<st>acces[ao]|spent[ao]|apert[ao]|chius[ao])", t) or \
+    m = re.fullmatch(r"(?P<s>.+?) (?:resta|rimane|restano|rimangono|sono|e') (?P<st>acces[aeoi]|spent[aeoi]|apert[aeoi]|chius[aeoi])", t) or \
         re.fullmatch(r"(?:si (?P<v>accende|spegne|apre|chiude)) (?P<s>.+)", t) or \
         re.fullmatch(r"(?P<s>.+?) (?:si|viene) (?P<v>accende|spegne|apre|chiude|accesa|acceso|spenta|spento|aperta|aperto|chiusa|chiuso)", t)
     if m:
@@ -1160,6 +1160,16 @@ def parlato(p):
     p = re.sub(r"^se (non sono a casa|non c'e nessuno a casa|non c'e nessuno|la casa e vuota) e (?:inizia a piovere|piove|comincia a piovere)\b", r"quando inizia a piovere, ma solo se \1", p)
     p = re.sub(r"^se (?:il |la |lo )?((?:garage|cancello|portone|porta|finestra)(?: (?:del|della|dell'|di|d')\s*\w+)?) (?:e'|e|resta|rimane) apert[oa] (dopo le \d{1,2}(?::\d{2})?|prima delle \d{1,2}(?::\d{2})?|di notte)", r"quando \1 si apre, ma solo se \2", p)
     p = re.sub(r"\b(accendi|metti|imposta|porta|regola) (.+?) (al \d{1,3} ?(?:%|per ?cento)) e (alle? [\d:.]+|all'alba|al tramonto) (?:portala|portalo|portale|portali|mettila|mettilo|mettile|mettili|impostala|impostalo|regolala|regolalo) (al \d{1,3} ?(?:%|per ?cento))", r"\1 \2 \3 e \4 \1 \2 \5", p)
+    _g = list(GIORNI_IT)
+    def _range(x):
+        a, b = _g.index(x.group(1)), _g.index(x.group(2))
+        l = _g[a:b + 1] if a <= b else _g[a:] + _g[:b + 1]
+        return "ogni " + " e ".join(l)
+    p = re.sub(r"\bdal (%s) al (%s)\b" % ("|".join(_g), "|".join(_g)), _range, p)
+    p = re.sub(r"^(?:modalita|scena|routine) [\w ]+?: ?", "scena: ", p)
+    p = re.sub(r"\b(?:abbassa|alza|porta|regola)(?:re)? (la stufa|il termostato|il condizionatore|il riscaldamento|la caldaia|il climatizzatore|il radiatore) (a \d{1,2}(?:[.,]5)? gradi)", r"imposta \1 \2", p)
+    p = re.sub(r"\b(?:quando|se) (.+?) sono (acces[ae]|spent[ae]|apert[ae]|chius[ae]) da (?:piu di |almeno |oltre )?(\d+ (?:minut|second|or)\w+)", lambda x: "quando %s restano %s per %s" % (x.group(1), x.group(2), x.group(3)), p)
+    p = re.sub(r"\b(accendi|apri) ((?:(?!\bdal\b|\bdalle\b).)+?) (dal tramonto|dall'alba|dalle [\d:.]+) (?:alle|all'|fino alle|fino al) ([\d:.]+|alba|tramonto)\b", lambda x: "%s %s %s e alle %s %s %s" % ({"dal tramonto": "al tramonto", "dall'alba": "all'alba"}.get(x.group(3), "alle " + x.group(3).replace("dalle ", "")), x.group(1), x.group(2), x.group(4), {"accendi": "spegni", "apri": "chiudi"}[x.group(1)], x.group(2)), p)
     p = re.sub(r"\b(?:fuori|all'esterno) (?:fa|ci sono) (?:piu|più) di (\d+)(?: gradi)?", r"la temperatura esterna supera \1 gradi", p)
     p = re.sub(r"\b(?:fuori|all'esterno) (?:fa|ci sono) meno di (\d+)(?: gradi)?", r"la temperatura esterna scende sotto \1 gradi", p)
     p = re.sub(r"\b(al tramonto|all'alba) meno (\d+) (minut\w+|or\w+)", lambda x: "%s %s prima %s" % (x.group(2), x.group(3), "del tramonto" if "tramonto" in x.group(1) else "dell'alba"), p)
@@ -1531,7 +1541,7 @@ def _costruisci(prompt, casa, notify, io, chiedi):
         return None
     # il testo di notifiche/annunci non va spezzato: lo metto da parte
     testo_msg = None
-    m = re.search(r"\b(?:%s|%s)\b[^,.;]*?\b(che|dicendo che|dicendo|:|di'|dimmi)\s+" % (_NOTIFICA, _ANNUNCIO), p)
+    m = re.search(r"\b(?:%s|%s)\b[^,.;]*?\b(che dice|che recita|con scritto|con il testo|con testo|che|dicendo che|dicendo|:|di'|dimmi)\s+" % (_NOTIFICA, _ANNUNCIO), p)
     if m:
         coda = p[m.end():]
         stop = re.search(r"[.;]| e poi |, poi |,? e (?=(?:%s)\b|alle |quando )" % _V, coda)
@@ -1541,6 +1551,9 @@ def _costruisci(prompt, casa, notify, io, chiedi):
         if om and _n(om).startswith(grezzo[:12]):
             testo_msg = om[:len(grezzo)].rstrip(" .")
         testo_msg = testo_msg or (grezzo[:1].upper() + grezzo[1:])
+        testo_msg = re.sub(r"\b(perche|poiche|finche|affinche|benche|anziche|ne|cosicche)'(?=\s|$|[.,!?])", lambda x: x.group(1) + "\u00e9", testo_msg, flags=re.I)
+        testo_msg = re.sub(r"\be'(?=\s|$|[.,!?])", "\u00e8", testo_msg)
+        testo_msg = re.sub(r"\bE'(?=\s)", "\u00c8", testo_msg)
         p = p[:m.start(1)] + " __msg__ " + p[fine:]
     m = re.search(r"\b(luce|tapparella|tenda)\b(?=.*\bquell[ae] (?:del|della|dell'|in))", p)
     if m:
@@ -1811,7 +1824,7 @@ def _costruisci(prompt, casa, notify, io, chiedi):
             if mg:
                 gr = float(mg.group(1).replace(",", ".")); gr = int(gr) if gr == int(gr) else gr
                 azioni.append({"action": "climate.set_temperature", "target": {"entity_id": ids[0]}, "data": {"temperature": gr}})
-        elif re.search(r"\b(?:termostato|climatizzatore|condizionatore|riscaldamento)\b", seg) and re.search(r"\b(?:a|ai|su)\s+\d{1,2}(?:[.,]5)?\s*(?:gradi|°)", seg):
+        elif re.search(r"\b(?:termostato|climatizzatore|condizionatore|riscaldamento|stufa|caldaia|radiatore|pompa di calore)\b", seg) and re.search(r"\b(?:a|ai|su)\s+\d{1,2}(?:[.,]5)?\s*(?:gradi|°)", seg):
             mg = re.search(r"\b(?:a|ai|su)\s+(\d{1,2}(?:[.,]5)?)\s*(?:gradi|°c?)", seg)
             resto = _togli(seg, mg)
             mi_ = re.search(r"\b(?:imposta|metti|porta|regola)\b", resto)
