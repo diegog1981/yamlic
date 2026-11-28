@@ -1150,6 +1150,12 @@ def parlato(p):
     # "quando arrivo a casa e fa buio" = evento + condizione (non due eventi)
     p = re.sub(r"\b(quando|appena) ((?:arrivo|torno|rientro|esco|arriva|torna|rientra|esce|si apre|si chiude|passa|entra)\b[^,]*?) (?:e|ed) (?:fa|e'|e) (?:gia )?(buio|notte)\b", r"\1 \2, ma solo se e \3", p)
     p = re.sub(r"\b(?:tra|fra) le (\d{1,2}(?:[:.]\d{2})?) e le (\d{1,2}(?:[:.]\d{2})?)", r"dalle \1 alle \2", p)
+    p = re.sub(r"\b(?:a )?mezzogiorno e mezz[ao]\b", "alle 12:30", p)
+    p = re.sub(r"\b(?:a )?mezzanotte e mezz[ao]\b", "alle 0:30", p)
+    p = re.sub(r"\bquando sono le (?=\d)", "alle ", p)
+    p = re.sub(r"\b(dimmerizza|dimmera|regola|imposta)(?=\b[^,]*\b(?:luc\w*|lamp\w*|faretti)\b)", "metti", p) if re.search(r"\bdimmer", p) else p
+    p = re.sub(r"(\b(?:luc[ei]|lampad\w+|faretti|piantana)\b[^,]*?) al (?:massimo|max)\b", r"\1 al 100%", p)
+    p = re.sub(r"(\b(?:luc[ei]|lampad\w+|faretti|piantana)\b[^,]*?) al minimo\b", r"\1 al 1%", p)
     p = re.sub(r"\b((?:quando|appena|se) [^,]+?) (?:e|ed) ((?:il|l')(?:'?allarme|antifurto) (?:non )?(?:e'|\u00e8|e) (?:ancora )?(?:su |in )?[\w ]+?)\b,? (?=(?:%s)\b)" % _V, r"\1, ma solo se \2, ", p)
     p = re.sub(r"\b((?:quando|appena|se) [^,]+?) (?:e|ed) ((?:non c'e'|non c'\u00e8) nessuno(?: in| a) casa|la casa (?:e'|\u00e8) vuota)(?=,| (?:%s|avvisami|avvertimi|notificami|mandami|inviami)\b|$)" % _V, r"\1, ma solo se \2", p)
     _nw = dict(_NUMW, quindici=15, venti=20, trenta=30, quaranta=40, cinquanta=50, sessanta=60)
