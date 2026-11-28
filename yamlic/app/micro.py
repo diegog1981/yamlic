@@ -662,7 +662,7 @@ def evento(testo, casa, io, avv):
         return fine({"trigger": "numeric_state", "entity_id": "zone.home", "below": 1})
     if re.fullmatch(r"(?:(?:qualcuno )?(?:torna|rientra|arriva|entra)(?: qualcuno)?(?: a casa| in casa)?)", t):
         return fine({"trigger": "numeric_state", "entity_id": "zone.home", "above": 0})
-    if re.fullmatch(r"(?:esco|vado via)(?: di casa| da casa)?|(?:torno|rientro|arrivo)(?: a casa| in casa)?", t):
+    if re.fullmatch(r"(?:esco|vado via)(?: di casa| da casa)?|(?:torno|rientro|arrivo|entro)(?: a casa| in casa)?", t):
         if not io:
             esce = bool(re.match(r"esco|vado", t))
             avv.append("non so chi sei (opzione io_person vuota): uso la presenza di casa (%s). Se intendi solo te, imposta io_person" % ("quando esce l'ultima persona" if esce else "quando rientra la prima persona"))
@@ -1161,6 +1161,9 @@ def parlato(p):
     p = re.sub(r"\b(temperatura|umidita)((?: (?:del|della|dell'|in|nel|nella) \w+)?) (?:raggiunge|arriva a|sale a) (?:i |il )?(\d)", r"\1\2 supera \3", p)
     p = re.sub(r"\bquando ci sono (?:piu di|oltre) (\d+) gradi(?: (?:in casa|dentro))?", r"quando la temperatura supera \1 gradi", p)
     p = re.sub(r"\b(dalle \S+ alle \S+) tieni (?:acces[aeio]|aperto|aperta|aperti|aperte) (.+)$", lambda x: ("apri " if re.search(r"tapparell|tend|serrand", x.group(2)) else "accendi ") + x.group(2) + " " + x.group(1), p)
+    p = re.sub(r"\b(quando|appena|se) (suona|scatta|si attiva|parte) (?:il |l')(allarme|antifurto|sirena)\b", lambda x: "%s l'%s %s" % (x.group(1), "allarme" if x.group(3) == "sirena" else x.group(3), "scatta" if x.group(2) in ("suona", "parte") else x.group(2)), p)
+    p = re.sub(r"\bquando il sole (?:e'|va) sotto (?:l')?orizzonte\b", "al tramonto", p)
+    p = re.sub(r"\b((?:quando|appena|se) (?!qualcuno|nessuno)[^,]+?[a-z]) e (?:io )?non (?:ci sono|sono a casa|sono in casa)\b", r"\1, ma solo se non sono a casa", p)
     p = re.sub(r"\b(?:a )?mezzogiorno e mezz[ao]\b", "alle 12:30", p)
     p = re.sub(r"\b(?:a )?mezzanotte e mezz[ao]\b", "alle 0:30", p)
     p = re.sub(r"\bquando sono le (?=\d)", "alle ", p)
@@ -1199,7 +1202,7 @@ def parlato(p):
     p = re.sub(r"^(?:modalita|scena|routine) [\w ]+?: ?", "scena: ", p)
     p = re.sub(r"\b(si (?:apre|chiude|accende|spegne|attiva)|scatta|rileva\w*) (?:ma )?solo (?=dopo le|prima delle|di notte|di giorno|dopo il tramonto|dopo l'alba)", r"\1 ", p)
     p = re.sub(r"^(.+?(?<!solo)(?<!anche)(?<!e)),? se ((?:\S+ ){1,4}(?:resta|rimane|restano) (?:acces|spent|apert|chius)\w+ (?:per|piu di|oltre) \d+ \w+|c'e' (?:una |un )?(?:perdita|fumo|gas|allagamento)(?: d'acqua)?|non c'e' (?:piu )?(?:movimento|nessuno)(?: in casa)?)$", r"quando \2, \1", p)
-    p = re.sub(r"^se (?=non c'e' (?:piu )?(?:movimento|nessuno|presenza)|qualcuno (?:entra|esce|arriva|rientra)|c'e' (?:una |un )?(?:perdita|fumo|gas|allagamento)|(?:\\S+ ){1,4}(?:resta|rimane|restano) (?:acces|spent|apert|chius)\\w+ per )", "quando ", p)
+    p = re.sub(r"^se (?=non c'e' (?:piu )?(?:movimento|nessuno|presenza)|l'(?:allarme|antifurto) (?:scatta|suona|si attiva)|qualcuno (?:entra|esce|arriva|rientra)|c'e' (?:una |un )?(?:perdita|fumo|gas|allagamento)|(?:\\S+ ){1,4}(?:resta|rimane|restano) (?:acces|spent|apert|chius)\\w+ per )", "quando ", p)
     p = re.sub(r"\b(?:la |il |l')?(lavatrice|lavastoviglie|asciugatrice|forno|boiler|scaldabagno|frigo\w*|congelatore) (?:consuma|assorbe) (meno|piu) di (\d+)", lambda x: "la potenza %s %s %s %s" % ("della" if x.group(1)[-1] == "a" or x.group(1).endswith("trice") else "del", x.group(1), "scende sotto" if x.group(2) == "meno" else "supera", x.group(3)), p)
     p = re.sub(r"\b(resta|rimane|resto|e') (acces[ao]|spent[ao]|apert[ao]|chius[ao]) (?:per )?(?:piu di|oltre|almeno) (\d+ (?:second|minut|or)\w+)", r"\1 \2 per \3", p)
     p = re.sub(r"^((?:%s)\w* )(.+?) dopo (\d+ (?:minut|second|or)\w+) che (?:e' stat[ao]|e'|si e') (acces[ao]|spent[ao]|apert[ao]|chius[ao])$" % _V, r"quando \2 resta \4 per \3, \1\2", p)
