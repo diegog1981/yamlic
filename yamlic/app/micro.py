@@ -579,6 +579,23 @@ _PIOGGIA_FINE = r"(?:smette|finisce|la smette|ha smesso|e' finito|e' finita) (?:
 _PIOGGIA_INIZIO = r"(?:inizia|comincia|si mette|ricomincia) a piovere|piove|pioviggina|(?:arriva|inizia|comincia) (?:la )?pioggia|(?:c'e'|c'e) (?:la )?pioggia|(?:scoppia|arriva|c'e'|c'e) (?:un |il )?temporale|(?:la )?pioggia (?:inizia|comincia|arriva)"
 
 
+_LUM = r"(?:la )?luminosita (?:(?:del |della |dell'|in |nel |nella )(.+?) )?(scende sotto|va sotto|e' sotto|scende a|sale sopra|va sopra|supera|e' sopra) (?:i |il )?(\d+(?:[.,]\d+)?)\s*(?:lux|lx)?"
+
+
+def _luminosita(m, casa, t):
+    cand = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) == "sensor" and casa.vivo(s) and casa.classe(s) == "illuminance"]
+    if m.group(1):
+        parole = _resto(m.group(1))
+        cand = [e for e in cand if parole and all(any(re.search(r"\b%s\b" % g, casa.testo(next(x for x in casa.states if x["entity_id"] == e))) for g in core.room_words(w)) for w in parole)]
+    if len(cand) != 1:
+        if not cand:
+            _manca(casa, t, "un sensore di luminosita%s" % ((" in " + m.group(1)) if m.group(1) else ""), "per esempio un orario, oppure il buio (dopo il tramonto)")
+        return None
+    v = float(m.group(3).replace(",", ".")); v = int(v) if v == int(v) else v
+    return {"entity_id": cand[0], ("below" if re.search(r"sotto|scende", m.group(2)) else "above"): v}
+
+
+
 def evento_lemmi(t, casa, avv):
     """Parole chiave -> famiglia dell'evento anche con verbi mai visti (sole, meteo). Ritorna (trigger, []) o None."""
     for rx, canon in _LEMMI_EVENTO:
@@ -703,6 +720,10 @@ def evento(testo, casa, io, avv):
         avv.append("fine ciclo %s = potenza sotto 5 W per 3 minuti (e prima era sopra): controlla soglia e durata sul tuo elettrodomestico" % m.group(1))
         tr = {"trigger": "numeric_state", "entity_id": pot[0], "below": 5, "for": per or {"minutes": 3}}
         return tr, []
+    ml = re.fullmatch(_LUM, t)
+    if ml:
+        r_ = _luminosita(ml, casa, t)
+        return fine(dict(r_, trigger="numeric_state")) if r_ else None
     m = re.fullmatch(r"(?:la |l')?(temperatura|umidita|potenza|batteria) (?:del |della |dell'|in |nel |nella )?(.+?) (supera|va sopra|sale sopra|passa|e' sopra|e' piu' di|scende sotto|va sotto|e' sotto|e' meno di) (?:i |il |le )?(\d+(?:[.,]\d+)?)\s*(?:gradi|°c?|%|per ?cento|watt|w)?", t)
     if m:
         classe = {"temperatura": "temperature", "umidita": "humidity", "potenza": "power", "batteria": "battery"}[m.group(1)]
@@ -762,6 +783,10 @@ def condizione(testo, casa, avv):
         if not e and not _n_binari(casa, ("motion", "occupancy"), mm.group(2)):
             _manca(casa, t, "un sensore di movimento%s" % ((" in " + mm.group(2)) if mm.group(2) else ""), "per esempio usa la presenza di una persona, oppure un orario")
         return {"condition": "state", "entity_id": e, "state": "off" if mm.group(1) else "on"} if e else None
+    ml = re.fullmatch(_LUM, t)
+    if ml:
+        r_ = _luminosita(ml, casa, t)
+        return dict(r_, condition="numeric_state") if r_ else None
     mt = re.fullmatch(r"(?:la )?(temperatura|umidita|potenza|batteria) (?:del |della |dell'|in |nel |nella )?(.+?) (?:e'|sale|scende|va|resta|rimane|supera) ?(?:ancora )?(sopra|sotto|oltre|piu di|meno di|supera|al di sopra di|al di sotto di)? ?(?:i |il |le )?(\d+(?:[.,]\d+)?)\s*(?:gradi|°c?|%|per ?cento|watt|w)?", t)
     if mt:
         classe = {"temperatura": "temperature", "umidita": "humidity", "potenza": "power", "batteria": "battery"}[mt.group(1)]

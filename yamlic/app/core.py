@@ -1918,7 +1918,10 @@ def pertinente(e, testo, states):
     if e.startswith("person."):
         nome = (a.get("friendly_name") or "").lower().split()
         return bool(nome and nome[0] in p) or bool(re.search(r"\b(?:io|esco|torno|rientro|arrivo|sono)\b", p))
-    rx_c = _CLASSE_PAROLA.get(a.get("device_class") or "")
+    dc = a.get("device_class") or ""
+    if _dom(e) == "binary_sensor" and re.search(r"moviment|presenza in|si muove", p) and dc and dc not in ("motion", "occupancy", "presence", "moving") and not re.search(r"moviment|motion|presenz|\bpir\b|occupanc", _t(s).lower()):
+        return False   # "movimento in cucina" non e un sensore porta/finestra della cucina
+    rx_c = _CLASSE_PAROLA.get(dc)
     if rx_c and re.search(rx_c, p):
         return True
     testo_e = _t(s).lower()
