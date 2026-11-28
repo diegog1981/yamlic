@@ -772,6 +772,8 @@ def evento(testo, casa, io, avv):
         porta = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) in ("cover", "binary_sensor") and casa.vivo(s) and m.group(1) in casa.testo(s)
                  and casa.classe(s) in ("gate", "garage", "garage_door", "door", "opening")]
         if len(porta) != 1:
+            if not porta:
+                _manca(casa, t, "un sensore di apertura del %s (di solito il %s e solo un interruttore che da l'impulso: non dice se e aperto)" % (m.group(1), m.group(1)), "per esempio un orario, oppure un altro sensore")
             return None
         ap = m.group(2).startswith("apert")
         cover_ = porta[0].startswith("cover.")
@@ -802,8 +804,8 @@ def evento(testo, casa, io, avv):
             return fine({"trigger": "numeric_state", "entity_id": _meteo(casa), "attribute": "temperature", ("below" if "sotto" in m.group(3) or "meno" in m.group(3) else "above"): v})
         if len(cand) != 1:
             if not cand:
-                avv.append("nessun sensore di %s in \"%s\"" % (m.group(1), m.group(2)))
-                _manca(casa, t, "un sensore di %s in %s" % (m.group(1), m.group(2)), "per esempio un orario, oppure un altro sensore")
+                avv.append("nessun sensore di %s%s" % (m.group(1), (" in \"%s\"" % m.group(2)) if m.group(2) else ""))
+                _manca(casa, t, "un sensore di %s%s" % (m.group(1), (" in " + m.group(2)) if m.group(2) else ""), "per esempio un orario, oppure un altro sensore")
             return None
         v = float(m.group(4).replace(",", ".")); v = int(v) if v == int(v) else v
         return fine({"trigger": "numeric_state", "entity_id": cand[0], ("below" if "sotto" in m.group(3) or "meno" in m.group(3) else "above"): v})
