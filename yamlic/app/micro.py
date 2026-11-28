@@ -125,6 +125,9 @@ def candidati(casa, frase, verbo):
 
 def plausibile(azioni, frase):
     """Proposta dell'AI: "spegni la lampada" (uno solo) non puo toccare piu dispositivi."""
+    if any(str(a.get("action", "")).split(".")[0] in ("update", "homeassistant", "persistent_notification", "automation", "script", "shell_command", "hassio", "backup")
+           or any(str(e).startswith(("update.", "automation.", "script.", "button.")) for e in _lista((a.get("target") or {}).get("entity_id"))) for a in azioni):
+        return False   # "spegni la stufa" non puo diventare un aggiornamento firmware o una automazione
     n = sum(len(_lista((a.get("target") or {}).get("entity_id"))) for a in azioni)
     plurale = re.search(r"\b(?:le|i|gli|tutt\w+|e)\b", frase)
     return bool(plurale) or n <= 1
