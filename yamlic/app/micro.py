@@ -671,6 +671,12 @@ def evento(testo, casa, io, avv):
     if re.fullmatch(r"(?:inizia a piovere|piove|comincia a piovere)", t):
         w = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) == "weather"]
         return fine({"trigger": "state", "entity_id": w[0], "to": ["rainy", "pouring"]}) if w else None
+    if re.fullmatch(r"(?:esce il sole|c'e' il sole|splende il sole|(?:e'|torna|diventa) (?:soleggiato|sereno)|(?:il )?cielo (?:e'|diventa) (?:sereno|limpido)|(?:il )?sole (?:esce|splende))", t):
+        w = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) == "weather"]
+        if not w:
+            return None
+        avv.append("sole = stato del meteo soleggiato/sereno (previsione), non un sensore di luce")
+        return fine({"trigger": "state", "entity_id": w[0], "to": ["sunny", "clear-night"] if False else "sunny"})
     m = re.fullmatch(r"(?:vedo (?:del )?movimento|(?:si )?rileva(?:to)?(?: del)? movimento|c'e'? movimento|(?:passa|entra) (?:qualcuno|una persona|gente)|qualcuno (?:passa|entra)|(?:il sensore )?(?:vede|sente) movimento)(?: (?:in|nel|nella|nell'|all'|al|alla) ?(.+))?", t)
     m2 = re.fullmatch(r"(?:non c'e'? (?:piu )?movimento|non (?:si )?rileva (?:piu )?movimento|non c'e (?:piu )?movimento)(?: (?:in|nel|nella|nell'|all'|al|alla) ?(.+))?", t)
     if m or m2:
@@ -783,13 +789,13 @@ def evento(testo, casa, io, avv):
     if ml:
         r_ = _luminosita(ml, casa, t)
         return fine(dict(r_, trigger="numeric_state")) if r_ else None
-    m = re.fullmatch(r"(?:la |l')?(temperatura|umidita|potenza|batteria) (?:del |della |dell'|in |nel |nella )?(.+?) (supera|va sopra|sale sopra|passa|e' sopra|e' piu' di|scende sotto|va sotto|e' sotto|e' meno di) (?:i |il |le )?(\d+(?:[.,]\d+)?)\s*(?:gradi|°c?|%|per ?cento|watt|w)?", t)
+    m = re.fullmatch(r"(?:la |l')?(temperatura|umidita|potenza|batteria) (?:(?:del |della |dell'|in |nel |nella )?(.+?) )?(supera|va sopra|sale sopra|passa|e' sopra|e' piu' di|scende sotto|va sotto|e' sotto|e' meno di) (?:i |il |le )?(\d+(?:[.,]\d+)?)\s*(?:gradi|°c?|%|per ?cento|watt|w)?", t)
     if m:
         classe = {"temperatura": "temperature", "umidita": "humidity", "potenza": "power", "batteria": "battery"}[m.group(1)]
-        parole = _resto(m.group(2))
+        parole = _resto(m.group(2) or "")
         cand = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) == "sensor" and casa.vivo(s) and casa.classe(s) == classe
                 and (classe in ("power", "battery") or not re.search(r"batter|\bcpu\b|chip|processor|\besp\b|dispositivo|device|interna", casa.testo(s)))
-                and parole and all(any(re.search(r"\b%s\b" % g, casa.testo(s)) for g in core.room_words(w)) for w in parole)]
+                and all(any(re.search(r"\b%s\b" % g, casa.testo(s)) for g in core.room_words(w)) for w in parole)]
         if not cand and classe == "temperature" and parole and set(parole) <= _ESTERNO and _meteo(casa):
             v = float(m.group(4).replace(",", ".")); v = int(v) if v == int(v) else v
             avv.append("temperatura esterna: uso la previsione del meteo (attributo temperature), non un sensore")
@@ -1150,6 +1156,9 @@ def parlato(p):
     # "quando arrivo a casa e fa buio" = evento + condizione (non due eventi)
     p = re.sub(r"\b(quando|appena) ((?:arrivo|torno|rientro|esco|arriva|torna|rientra|esce|si apre|si chiude|passa|entra)\b[^,]*?) (?:e|ed) (?:fa|e'|e) (?:gia )?(buio|notte)\b", r"\1 \2, ma solo se e \3", p)
     p = re.sub(r"\b(?:tra|fra) le (\d{1,2}(?:[:.]\d{2})?) e le (\d{1,2}(?:[:.]\d{2})?)", r"dalle \1 alle \2", p)
+    p = re.sub(r"\b(temperatura|umidita)((?: (?:del|della|dell'|in|nel|nella) \w+)?) (?:raggiunge|arriva a|sale a) (?:i |il )?(\d)", r"\1\2 supera \3", p)
+    p = re.sub(r"\bquando ci sono (?:piu di|oltre) (\d+) gradi(?: (?:in casa|dentro))?", r"quando la temperatura supera \1 gradi", p)
+    p = re.sub(r"\b(dalle \S+ alle \S+) tieni (?:acces[aeio]|aperto|aperta|aperti|aperte) (.+)$", lambda x: ("apri " if re.search(r"tapparell|tend|serrand", x.group(2)) else "accendi ") + x.group(2) + " " + x.group(1), p)
     p = re.sub(r"\b(?:a )?mezzogiorno e mezz[ao]\b", "alle 12:30", p)
     p = re.sub(r"\b(?:a )?mezzanotte e mezz[ao]\b", "alle 0:30", p)
     p = re.sub(r"\bquando sono le (?=\d)", "alle ", p)
