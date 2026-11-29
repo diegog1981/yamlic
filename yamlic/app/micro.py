@@ -449,6 +449,11 @@ def bersagli(frase, casa, avv, verbo=None):
     if not ids and esatti:
         ids = esatti[:1]
         frase = re.sub(r"\b%s\b" % re.escape(nm), " ", frase)
+    if len(_resto(frase)) >= 2:   # "la striscia luminosa": parole che stanno nel nome o nell'id di una sola entita
+        u_ = simile(" ".join(_resto(frase)), casa)
+        if u_ and u_ not in ids:
+            ids.append(u_)
+            frase = " "
     return ids, frase
 
 
