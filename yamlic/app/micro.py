@@ -1261,6 +1261,8 @@ def parlato(p):
     p = re.sub(r"^(quando|se|appena) (piove|inizia a piovere|comincia a piovere|nevica|c'e' il sole) e ((?:la |il |lo |l')?[\w' ]+? (?:e'|e) (?:aperta|aperto|chiusa|chiuso|accesa|acceso|spenta|spento))(?=$| (?:chiudi|apri|accendi|spegni|metti|manda|avvis|notific|avvert|ferma|abbassa|alza)\w*\b)", r"quando \2, ma solo se \3", p)   # meteo + stato
     p = re.sub(r"^se (?=[a-z]+ (?:arriva|rientra|torna|esce|parte|entra)\b)", "quando ", p)   # "se Martina arriva a casa e ..."
     p = re.sub(r"^(quando|se|appena) (?!(?:fa|e') buio|cala|scende|arriva la notte)(.+?) e (?:fa|e') buio(?=$| (?:chiudi|apri|accendi|spegni|metti|manda|avvis|notific|avvert|ferma|abbassa|alza)\w*\b)", r"quando \2, ma solo se e' buio", p)   # "Martina arriva e fa buio"
+    p = re.sub(r"\b(qualcuno|nessuno) (?:e'|e) (?:ancora )?(?:in|a) casa\b", lambda x: "c'e' qualcuno in casa" if x.group(1) == "qualcuno" else "non c'e' nessuno in casa", p)
+    p = re.sub(r"^(?:se|quando) (.+?) (?:resta|rimane) (acces[ao]|spent[ao]|apert[ao]|chius[ao]) (?:dopo|oltre) (?:la )?mezzanotte(?= |$)", r"a mezzanotte, ma solo se \1 e' \2,", p)
     p = re.sub(r"\b(luci|luce|lampade|lampada|faretti) (salotto|soggiorno|cucina|camera|camera da letto|bagno|ingresso|corridoio|studio|garage|cameretta|giardino|terrazzo|balcone|taverna|mansarda|lavanderia|sala)\b(?! (?:di|del|della))", lambda x: "%s %s %s" % (x.group(1), "nella" if x.group(2) in ("cucina","camera","camera da letto","cameretta","taverna","mansarda","lavanderia","sala") else "nel" if x.group(2) not in ("ingresso","corridoio","garage") else "in", x.group(2)) if x.group(2) not in ("ingresso","corridoio","garage") else "%s in %s" % (x.group(1), x.group(2)), p)   # "luci salotto" = "luci in salotto"
     p = re.sub(r"\b(?:fai |far |fa' )?lampegg\w+", "accendi lampeggio", p)   # "fai lampeggiare le luci" = accendi con flash
     p = re.sub(r"\b(resta|rimane|restano|rimangono) (apert\w|acces\w|chius\w|spent\w) (\d+ (?:second|minut|or[ae]))", r"\1 \2 per \3", p)
@@ -1294,7 +1296,7 @@ def parlato(p):
     p = re.sub(r"^se (?=non c'e' (?:piu )?(?:movimento|nessuno|presenza)|l'(?:allarme|antifurto) (?:scatta|suona|si attiva)|qualcuno (?:entra|esce|arriva|rientra)|c'e' (?:una |un )?(?:perdita|fumo|gas|allagamento)|(?:\\S+ ){1,4}(?:resta|rimane|restano) (?:acces|spent|apert|chius)\\w+ per )", "quando ", p)
     p = re.sub(r"\b(?:la |il |l')?(lavatrice|lavastoviglie|asciugatrice|forno|boiler|scaldabagno|frigo\w*|congelatore) (?:consuma|assorbe) (meno|piu) di (\d+)", lambda x: "la potenza %s %s %s %s" % ("della" if x.group(1)[-1] == "a" or x.group(1).endswith("trice") else "del", x.group(1), "scende sotto" if x.group(2) == "meno" else "supera", x.group(3)), p)
     p = re.sub(r"\b(resta|rimane|resto|e') (acces[ao]|spent[ao]|apert[ao]|chius[ao]) (?:per )?(?:piu di|oltre|almeno) (\d+ (?:second|minut|or)\w+)", r"\1 \2 per \3", p)
-    p = re.sub(r"^((?:%s)\w* )(.+?) dopo (\d+ (?:minut|second|or)\w+) che (?:e' stat[ao]|e'|si e') (acces[ao]|spent[ao]|apert[ao]|chius[ao])$" % _V, r"quando \2 resta \4 per \3, \1\2", p)
+    p = re.sub(r"^((?:%s)\w* )(.+?) dopo (\d+ (?:minut|second|or)\w+) che (?:e' stat[ao]|e stat[ao]|e'|e|si e'|si e) (acces[ao]|spent[ao]|apert[ao]|chius[ao])$" % _V, r"quando \2 resta \4 per \3, \1\2", p)
     p = re.sub(r"\bgiorn[oi] (feriali|lavorativi)\b", r"giorni \1", p)
     p = re.sub(r"\bogni giorni (feriali|lavorativi)\b", r"nei giorni \1", p)
     p = re.sub(r"\bogni giorno (feriale|lavorativo)\b", "nei giorni feriali", p)
