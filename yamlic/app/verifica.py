@@ -179,12 +179,15 @@ def controlla(prompt, y, states):
     # giorni
     giorni = {g for n in tutti for g in _lista(n.get("weekday"))}
     attesi = set()
-    if re.search(r"feriali|lavorativi|dal lunedi al venerdi|(?:tranne|escluso|eccetto) (?:il |nel )?(?:weekend|fine settimana)", q):
+    if re.search(r"feriali|lavorativi|dal lunedi'? al venerdi'?|(?:tranne|escluso|eccetto) (?:il |nel )?(?:weekend|fine settimana)", q):
         attesi = set(micro.FERIALI)
     elif re.search(r"weekend|fine settimana|sabato e (?:la )?domenica", q):
         attesi = set(micro.WEEKEND)
     else:
-        attesi = {v for k, v in micro.GIORNI_IT.items() if re.search(r"\b(?:ogni|il|la|solo)\s+%s\b" % k, q)}
+        _gg = "|".join(micro.GIORNI_IT)
+        attesi = set()
+        for mm in re.finditer(r"\b(?:ogni|il|la|solo)\s+((?:%s)(?:\s+e\s+(?:%s))*)\b" % (_gg, _gg), q):
+            attesi |= {v for k, v in micro.GIORNI_IT.items() if re.search(r"\b%s\b" % k, mm.group(1))}
     if attesi and giorni != attesi:
         err.append("i giorni devono essere: %s" % ", ".join(sorted(attesi)))
     # avvisi
@@ -234,7 +237,7 @@ def controlla(prompt, y, states):
     stanze_rx = r"\b(?:luc[ei]|faretti)\s+(?:del|dello|della|dell'|in|nel|nella)\s*(%s)\b" % "|".join(micro.STANZE)
     dette = re.findall(stanze_rx, q)
     altro = re.sub(stanze_rx, " ", q)
-    if dette and not re.search(r"\b(?:luc[ei]|faretti|lampad\w*|led|striscia|barra|presa|tutto|ingresso|corridoio)\b|tranne|eccetto", altro):
+    if dette and not re.search(r"\b(?:luc[ei]|faretti|lampad\w*|led|striscia|barra|presa|prese|tutto|ingresso|corridoio|macchin\w*|caff\w*|ventilat\w*|stuf\w*|clima\w*|condizionator\w*|termosifon\w*|tv|televisor\w*|radio|musica|tapparell\w*|tend\w*|robot)\b|tranne|eccetto", altro):
         casa = micro.Casa(states)
         ammesse = {e for r in dette for e in casa.luci([r])}
         if ammesse:

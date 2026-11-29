@@ -16,7 +16,7 @@ VERBI = {"accend": "turn_on", "riaccend": "turn_on", "spegn": "turn_off", "apr":
          "chiud": "close_cover", "richiud": "close_cover", "abbass": "close_cover",
          "avvia": "start", "riavvia": "start", "ferma": "stop", "blocca": "lock", "sblocca": "unlock"}
 _V = r"(?:ri)?(?:accend|spegn|apr|chiud)\w*|alz\w+|abbass\w+|(?:ri)?avvia\w*|ferma\w*|blocca\w*|sblocca\w*|(?:dis)?inserisc\w*|disattiva\w*|disarma\w*|arma(?= l'allarme| il sistema)|attiva(?= l'allarme| lo allarme)"
-_NOTIFICA = r"(?:avvisa\s+(?!tutt)[a-z]{3,}|avvisami|avvertimi|notificami|(?:mandami|inviami|manda|invia)\s+(?:una\s+|un\s+)?(?:notifica|messaggio(?:\s+con\s+scritto)?)(?:\s+(?:sul|al)\s+(?:mio\s+)?(?:telefono|cellulare))?)"
+_NOTIFICA = r"(?:avvisa\s+(?!tutt)[a-z]{3,}|avvisami|avvertimi|notificami|(?:mandami|inviami|manda|invia)\s+(?:una\s+|un\s+)?(?:notifica|avviso|messaggio(?:\s+con\s+scritto)?)(?:\s+(?:sul|al)\s+(?:mio\s+)?(?:telefono|cellulare))?)"
 _ANNUNCIO = r"(?:annuncia|annunciami|fai (?:un )?annuncio|di'|dillo|fai dire)"
 # dove si puo tagliare: virgole/punti, "poi", e "e/ma" solo se dopo viene un verbo o un nuovo quando/se
 _INIZIO = r"(?:(?:metti|imposta|porta|riporta|rimanda)\b|(?:%s)\b|%s\b|%s\b|quando\b|appena\b|se\b|alle\b|all'|al tramonto|a mezz|dopo\b|poi\b|\d+ minuti (?:prima|dopo))" % (_V, _NOTIFICA, _ANNUNCIO)
@@ -1124,7 +1124,7 @@ def tempi(seg):
             cond.append({"condition": "time", key: _ora_gruppi(m.groups())}); seg = _togli(seg, m)
     for pat, key in ((r"\bdopo (?:il |il calar del )?(tramonto)\b|\bdopo (?:l')(alba)\b", "after"), (r"\bprima (?:del |dell')(tramonto|alba)\b", "before")):
         m = re.search(pat, seg)
-        if m and not re.search(r"(?:minut\w*|ora|ore)\s+" + pat, seg):
+        if m and not re.search(r"(?:minut\w*|ora|ore)\s+(?:" + pat + ")", seg):
             ev = next(g for g in m.groups() if g)
             cond.append({"condition": "sun", key: "sunset" if ev == "tramonto" else "sunrise"}); seg = _togli(seg, m)
     m = re.search(r"\bdi notte\b", seg)
@@ -1288,6 +1288,17 @@ def parlato(p):
     p = re.sub(r"\bla prima persona (?:arriva|rientra|torna|entra)(?: a casa| in casa)?", "qualcuno arriva a casa", p)
     p = re.sub(r"(?<!non )\bmentre (?:io )?sono (?:via|fuori|fuori casa|fuori di casa)\b", ", ma solo se non sono a casa,", p)
     p = re.sub(r"\bc'e (?=(?:piu )?nessuno|qualcuno)", "c'e' ", p)
+    p = re.sub(r"\bparto (?:da|di) casa\b", "esco di casa", p)
+    p = re.sub(r"\b(parte|partono|e' partit[oa]) (?:da|di) casa\b", lambda x: "esce di casa" if x.group(1) == "parte" else "escono di casa" if x.group(1) == "partono" else "e' uscita di casa", p)
+    p = re.sub(r"\b(?:controlla|verifica|guarda|vedi) (?:che|se) ((?:la |il |lo |l')?[\w' ]+?) (?:sia|e'|e) (?:chius[ao]|apert[ao]|acces[ao]|spent[ao]),? e se (?:e'|e|fosse|risulta) (apert[ao]|chius[ao]|acces[ao]|spent[ao])\b,?", r"se \1 e' \2", p)
+    p = re.sub(r"\bmentre (piove|nevica|e' buio|fa buio|c'e' il sole|c'e il sole)", lambda x: ", ma solo se " + ("e' buio" if "buio" in x.group(1) else x.group(1)) + ",", p)
+    p = re.sub(r"\bdopo mezzanotte\b(?! e prima)", "dopo le 0:00 prima dell'alba", p)
+    p = re.sub(r"\b(?:qualcuno|una persona) (apre|chiude) ((?:la|il|lo) (?:porta|finestra|portafinestra|garage|cancello|portone)(?: (?:della|dello|dell'|del|di|d') ?\w+)?)", lambda x: "%s si %s" % (x.group(2), x.group(1)), p)
+    p = re.sub(r"^(dopo l'alba|dopo il tramonto|prima dell'alba|prima del tramonto|dopo le \d{1,2}(?::\d{2})?|prima delle \d{1,2}(?::\d{2})?|dopo mezzanotte),? (quando|appena|se) ([^,]+?),? ((?:chiudi|apri|accendi|spegni|metti|manda|avvis|notific|ferma|abbassa|alza)\w*\b.*)$", r"\2 \3, \4, ma solo \1", p)
+    p = re.sub(r"^se ((?:il|la|lo|l') ?\w+) (?:e'|e) (acces[ao]|spent[ao]|apert[ao]|chius[ao]) (quando [^,]+?),? (spegn|accend|apr|chiud)(?:ilo|ila|ili|ile)$", lambda x: "%s, ma solo se %s e' %s, %s %s" % (x.group(3), x.group(1), x.group(2), x.group(4) + "i", x.group(1)), p)
+    p = re.sub(r"\b(quando|appena) (accendo|spengo|apro|chiudo) ((?:la|il|le|i|lo) [\w' ]+?)(?= (?:dopo|prima) | spegn| accend| abbassa| alza| chiudi| apri| metti| imposta| manda| avvis| ferma| e |,|$)", lambda x: "%s %s si %s" % (x.group(1), x.group(3), {"accendo": "accende", "spengo": "spegne", "apro": "apre", "chiudo": "chiude"}[x.group(2)]), p)
+    p = re.sub(r"\b(quando|appena) ([\w' ]+?) (dopo (?:le \d{1,2}(?::\d{2})?|mezzanotte|il tramonto|l'alba)|prima (?:delle \d{1,2}(?::\d{2})?|dell'alba|del tramonto)) (si accende|si spegne|si apre|si chiude)", r"\1 \2 \4, \3,", p)
+    p = re.sub(r"\bma solo (?=dopo il tramonto|dopo l'alba|prima dell'alba|prima del tramonto|dopo le \d|prima delle \d|dopo mezzanotte)", "", p)
     p = re.sub(r"^(dalle \S+ alle \S+) (se .+?) tieni (?:acces[aeio]|apert[aeio]) (.+)$", lambda x: "%s, %s %s %s" % (x.group(2), "apri" if re.search(r"tapparell|tend|serrand", x.group(3)) else "accendi", x.group(3), x.group(1)), p)
     p = re.sub(r"^(quando|se|appena) ((?!non c'e|c'e' qualcuno)(?:il |la |lo |l')?[\w' ]+? (?:tramonta|sorge|si accende|si spegne|si apre|si chiude|resta \w+ per \d+ \w+|scatta|suona|arriva|torna|esce|rientra)(?: a casa| di casa)?) e (c'e' qualcuno in casa|non c'e' (?:piu )?nessuno(?: in casa| a casa)?)(?=$| (?:chiudi|apri|accendi|spegni|metti|manda|avvis|notific|avvert|ferma|abbassa|alza)\w*\b)", r"quando \2, ma solo se \3,", p)
     p = re.sub(r"\b(non c'e'? (?:piu )?nessuno) in casa (da piu di \d+ (?:minut|or)\w+)", r"\1 a casa \2", p)
