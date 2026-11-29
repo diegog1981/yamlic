@@ -203,6 +203,15 @@ def controlla(prompt, y, states):
         err.append("c'e una notifica che non e stata chiesta")
     # cose e verbi
     comandi = [a for a in azioni if not a["action"].startswith(("notify.", "assist_satellite.", "tts."))]
+    # lo stesso comando sullo stesso dispositivo due volte di fila = un pezzo della frase e stato perso o doppiato
+    for d_ in docs:
+        visti_ = set()
+        for a_ in (d_.get("actions") or d_.get("action") or []):
+            if isinstance(a_, dict) and "action" in a_ and not str(a_["action"]).startswith(("notify.", "assist_satellite.", "tts.")):
+                for e_ in _lista((a_.get("target") or {}).get("entity_id")):
+                    if (a_["action"], e_) in visti_:
+                        err.append("%s: %s compare due volte" % (a_["action"], e_))
+                    visti_.add((a_["action"], e_))
     dom_az = {a["action"].split(".")[0] for a in comandi}
     verbi_yaml = {a["action"].split(".")[1] for a in comandi}
     cmd = r"\b(?:accendi|spegni|accendere|spegnere|riaccendi)\w*"
