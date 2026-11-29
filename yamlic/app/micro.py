@@ -1744,7 +1744,7 @@ def _costruisci(prompt, casa, notify, io, chiedi):
     if casa.domande:
         significato(p, casa)
         persone = [s_["entity_id"] for s_ in casa.states if core._dom(s_["entity_id"]) == "person"]
-        if not io and len(persone) >= 2 and re.search(r"\b(?:esco|rientro|torno|arrivo|me ne vado)\b", p) and not re.search(r"\b(?:qualcuno|tutti|nessuno|di [a-z]+o)\b", p):
+        if not io and len(persone) >= 2 and re.search(r"\b(?:esco|rientro|torno|arrivo|me ne vado|(?:non )?sono (?:a casa|in casa|fuori|via)|(?:non )?ci sono)\b", p) and not re.search(r"\b(?:qualcuno|tutti|nessuno|di [a-z]+o)\b", p):
             chi = (casa.risposte.get("chi:io") or {}).get("entita")
             if not chi:
                 raise Domanda("chi:io", "Chi intendi con \"io\"?", _opz(casa, persone) + [{"valore": {"entita": ["zone.home"]}, "nome": "Tutti: quando la casa resta vuota o torna qualcuno", "dettaglio": ""}])
