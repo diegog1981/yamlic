@@ -546,6 +546,9 @@ def stato_entita(testo, casa, avv):
     if ids and len(ids) == 1 and not _resto(resto):
         avv.extend(avv2)
         return ids[0]
+    alt = re.sub(r"\b(porta|portone) (?:di |d')?(?:ingresso|casa|principale)\b|\b(porta|portone) principale\b", lambda x: x.group(1) or x.group(2), testo)
+    if alt != testo:   # "la porta di ingresso" quando in casa c'e solo "Porta" (serratura smart)
+        return stato_entita(alt, casa, avv)
     return None
 
 
