@@ -281,7 +281,7 @@ class Casa:
 def simile(testo, casa):
     """Unica entita comandabile il cui nome+id contiene tutte le parole dette (almeno 3). None se zero o piu di una."""
     parole = {w for w in _resto(testo) if len(w) > 1}
-    if len(parole) < 3:
+    if len(parole) < 2:
         return None
     hit = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) in ("light", "switch", "fan", "cover", "media_player", "input_boolean")
            and casa.vivo(s) and parole <= set(re.findall(r"[a-z0-9]+", casa.testo(s)))]
@@ -289,6 +289,8 @@ def simile(testo, casa):
         radici = [w[:-1] if len(w) > 4 else w for w in parole]
         hit = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) in ("light", "switch", "fan", "cover", "media_player", "input_boolean")
                and casa.vivo(s) and all(re.search(r"\b%s" % re.escape(r_), casa.testo(s)) for r_ in radici)]
+    if len(parole) < 3 and len(hit) != 1:
+        return None
     return hit[0] if len(hit) == 1 else None
 
 
