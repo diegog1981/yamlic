@@ -1263,6 +1263,7 @@ def parlato(p):
     p = re.sub(r"^(quando|se|appena) (?!(?:fa|e') buio|cala|scende|arriva la notte)(.+?) e (?:fa|e') buio(?=$| (?:chiudi|apri|accendi|spegni|metti|manda|avvis|notific|avvert|ferma|abbassa|alza)\w*\b)", r"quando \2, ma solo se e' buio", p)   # "Martina arriva e fa buio"
     p = re.sub(r"\b(qualcuno|nessuno) (?:e'|e) (?:ancora )?(?:in|a) casa\b", lambda x: "c'e' qualcuno in casa" if x.group(1) == "qualcuno" else "non c'e' nessuno in casa", p)
     p = re.sub(r"\b(c'e' qualcuno in casa|non c'e' nessuno in casa) e ((?:la |il |lo |l')?[\w']+(?: (?:del|della|dello|dell')? ?\w+){0,2} (?:e'|e) (?:aperta|aperto|chiusa|chiuso|accesa|acceso|spenta|spento))", r"\1, ma solo se \2", p)
+    p = re.sub(r"^(quando|se|appena) ([a-z]+ (?:torna|arriva|rientra|esce|parte|entra)(?: a casa| di casa| in casa)?) e ([a-z]+ (?:e'|e) (?:fuori|a casa|in casa|via))(?=$| (?:chiudi|apri|accendi|spegni|metti|manda|avvis|notific|avvert|ferma|abbassa|alza)\w*\b)", r"quando \2, ma solo se \3", p)
     p = re.sub(r"^(?:se|quando) (.+?) (?:resta|rimane) (acces[ao]|spent[ao]|apert[ao]|chius[ao]) (?:dopo|oltre) (?:la )?mezzanotte(?= |$)", r"a mezzanotte, ma solo se \1 e' \2,", p)
     p = re.sub(r"\b(luci|luce|lampade|lampada|faretti) (salotto|soggiorno|cucina|camera|camera da letto|bagno|ingresso|corridoio|studio|garage|cameretta|giardino|terrazzo|balcone|taverna|mansarda|lavanderia|sala)\b(?! (?:di|del|della))", lambda x: "%s %s %s" % (x.group(1), "nella" if x.group(2) in ("cucina","camera","camera da letto","cameretta","taverna","mansarda","lavanderia","sala") else "nel" if x.group(2) not in ("ingresso","corridoio","garage") else "in", x.group(2)) if x.group(2) not in ("ingresso","corridoio","garage") else "%s in %s" % (x.group(1), x.group(2)), p)   # "luci salotto" = "luci in salotto"
     p = re.sub(r"\b(?:fai |far |fa' )?lampegg\w+", "accendi lampeggio", p)   # "fai lampeggiare le luci" = accendi con flash
@@ -2228,7 +2229,7 @@ def _testo_evento(tr, casa, originale):
             return "%s: aperto" % n
     _o = re.sub(r"[ ,]*\b(?:avvisami|avvertimi|notificami|mandami una notifica)\b.*$", "", originale or "", flags=re.I)
     _o = re.sub(r"^\s*(?:se|quando|appena)\s+", "", _o, flags=re.I)
-    _o = re.sub(r"\be\b(?= (?:aperta|aperto|chiusa|chiuso|accesa|acceso|spenta|spento|buio)\b)", "\u00e8", _o)
+    _o = re.sub(r"\be\b(?= (?:aperta|aperto|chiusa|chiuso|accesa|acceso|spenta|spento|buio|fuori|via|a casa|in casa)\b)", "\u00e8", _o)
     if _o.strip() and _o.strip() != (originale or "").strip():
         return "Yamlic: " + _o.strip()[:1].upper() + _o.strip()[1:100]
     return "Yamlic: " + originale[:100]
