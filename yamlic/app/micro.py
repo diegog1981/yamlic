@@ -512,7 +512,10 @@ def binario(casa, classi, dove):
     c = [s for s in casa.states if core._dom(s["entity_id"]) == "binary_sensor" and casa.vivo(s) and casa.classe(s) in classi]
     parole = [w for w in _resto(dove or "") if w != "casa"]
     if parole:
+        tutti = c
         c = [s for s in c if all(any(re.search(r"\b%s\b" % g, casa.testo(s)) for g in core.room_words(w)) for w in parole)]
+        if not c and set(parole) <= {"ingresso", "principale", "entrata", "esterna", "esterno", "d"} and len(tutti) == 1:
+            c = tutti   # "la porta d'ingresso" e in casa c'e un solo sensore porta
     return c[0]["entity_id"] if len(c) == 1 else None
 
 
