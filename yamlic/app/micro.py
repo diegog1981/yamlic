@@ -16,7 +16,7 @@ VERBI = {"accend": "turn_on", "riaccend": "turn_on", "spegn": "turn_off", "apr":
          "chiud": "close_cover", "richiud": "close_cover", "abbass": "close_cover",
          "avvia": "start", "riavvia": "start", "ferma": "stop", "blocca": "lock", "sblocca": "unlock"}
 _V = r"(?:ri)?(?:accend|spegn|apr|chiud)\w*|alz\w+|abbass\w+|(?:ri)?avvia\w*|ferma\w*|blocca\w*|sblocca\w*|(?:dis)?inserisc\w*|disattiva\w*|disarma\w*|arma(?= l'allarme| il sistema)|attiva(?= l'allarme| lo allarme)"
-_NOTIFICA = r"(?:avvisami|avvertimi|notificami|(?:mandami|inviami|manda|invia)\s+(?:una\s+|un\s+)?(?:notifica|messaggio(?:\s+con\s+scritto)?)(?:\s+(?:sul|al)\s+(?:mio\s+)?(?:telefono|cellulare))?)"
+_NOTIFICA = r"(?:avvisa\s+(?!tutt)[a-z]{3,}|avvisami|avvertimi|notificami|(?:mandami|inviami|manda|invia)\s+(?:una\s+|un\s+)?(?:notifica|messaggio(?:\s+con\s+scritto)?)(?:\s+(?:sul|al)\s+(?:mio\s+)?(?:telefono|cellulare))?)"
 _ANNUNCIO = r"(?:annuncia|annunciami|fai (?:un )?annuncio|di'|dillo|fai dire)"
 # dove si puo tagliare: virgole/punti, "poi", e "e/ma" solo se dopo viene un verbo o un nuovo quando/se
 _INIZIO = r"(?:(?:metti|imposta|porta|riporta|rimanda)\b|(?:%s)\b|%s\b|%s\b|quando\b|appena\b|se\b|alle\b|all'|al tramonto|a mezz|dopo\b|poi\b|\d+ minuti (?:prima|dopo))" % (_V, _NOTIFICA, _ANNUNCIO)
@@ -1265,6 +1265,7 @@ def parlato(p):
     p = re.sub(r"\b(c'e' qualcuno in casa|non c'e' nessuno in casa) e ((?:la |il |lo |l')?[\w']+(?: (?:del|della|dello|dell')? ?\w+){0,2} (?:e'|e) (?:aperta|aperto|chiusa|chiuso|accesa|acceso|spenta|spento))", r"\1, ma solo se \2", p)
     p = re.sub(r"^(quando|se|appena) ([a-z]+ (?:torna|arriva|rientra|esce|parte|entra)(?: a casa| di casa| in casa)?) e ([a-z]+ (?:e'|e) (?:fuori|a casa|in casa|via))(?=$| (?:chiudi|apri|accendi|spegni|metti|manda|avvis|notific|avvert|ferma|abbassa|alza)\w*\b)", r"quando \2, ma solo se \3", p)
     p = re.sub(r"^(?:se|quando) (.+?) (?:resta|rimane) (acces[ao]|spent[ao]|apert[ao]|chius[ao]) (?:dopo|oltre) (?:la )?mezzanotte(?= |$)", r"a mezzanotte, ma solo se \1 e' \2,", p)
+    p = re.sub(r"\b(?:manda|invia)(?:gli|le)? (?:una |un )?(?:notifica|messaggio) (?:a|per) ([a-z]{3,})\b(?! (?:con|che|dicendo|__msg__))", r"avvisa \1", p)
     p = re.sub(r"\b(luci|luce|lampade|lampada|faretti) (salotto|soggiorno|cucina|camera|camera da letto|bagno|ingresso|corridoio|studio|garage|cameretta|giardino|terrazzo|balcone|taverna|mansarda|lavanderia|sala)\b(?! (?:di|del|della))", lambda x: "%s %s %s" % (x.group(1), "nella" if x.group(2) in ("cucina","camera","camera da letto","cameretta","taverna","mansarda","lavanderia","sala") else "nel" if x.group(2) not in ("ingresso","corridoio","garage") else "in", x.group(2)) if x.group(2) not in ("ingresso","corridoio","garage") else "%s in %s" % (x.group(1), x.group(2)), p)   # "luci salotto" = "luci in salotto"
     p = re.sub(r"\b(?:fai |far |fa' )?lampegg\w+", "accendi lampeggio", p)   # "fai lampeggiare le luci" = accendi con flash
     p = re.sub(r"\b(resta|rimane|restano|rimangono) (apert\w|acces\w|chius\w|spent\w) (\d+ (?:second|minut|or[ae]))", r"\1 \2 per \3", p)
@@ -2228,7 +2229,7 @@ def _testo_evento(tr, casa, originale):
         if cl in ("door", "window", "garage", "garage_door", "gate", "opening") or e.startswith("cover."):
             return "%s: aperto" % n
     _o = re.sub(r"[ ,]*\b(?:avvisami|avvertimi|notificami|mandami una notifica)\b.*$", "", originale or "", flags=re.I)
-    _o = re.sub(r"^\s*(?:se|quando|appena)\s+", "", _o, flags=re.I)
+    _o = re.sub(r"^\s*(?:(?:ogni \w+ |tutti i giorni |ogni giorno )?(?:alle|dopo le|prima delle) \d+(?:[:.]\d+)? )?(?:se|quando|appena)\s+", "", _o, flags=re.I)
     _o = re.sub(r"\be\b(?= (?:aperta|aperto|chiusa|chiuso|accesa|acceso|spenta|spento|buio|fuori|via|a casa|in casa)\b)", "\u00e8", _o)
     if _o.strip() and _o.strip() != (originale or "").strip():
         return "Yamlic: " + _o.strip()[:1].upper() + _o.strip()[1:100]
