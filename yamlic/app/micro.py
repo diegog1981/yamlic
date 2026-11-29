@@ -1282,6 +1282,8 @@ def parlato(p):
     p = re.sub(r"\bla prima persona (?:arriva|rientra|torna|entra)(?: a casa| in casa)?", "qualcuno arriva a casa", p)
     p = re.sub(r"(?<!non )\bmentre (?:io )?sono (?:via|fuori|fuori casa|fuori di casa)\b", ", ma solo se non sono a casa,", p)
     p = re.sub(r"\bc'e (?=(?:piu )?nessuno|qualcuno)", "c'e' ", p)
+    p = re.sub(r"^(dalle \S+ alle \S+) (se .+?) tieni (?:acces[aeio]|apert[aeio]) (.+)$", lambda x: "%s, %s %s %s" % (x.group(2), "apri" if re.search(r"tapparell|tend|serrand", x.group(3)) else "accendi", x.group(3), x.group(1)), p)
+    p = re.sub(r"^(quando|se|appena) ((?!non c'e|c'e' qualcuno)(?:il |la |lo |l')?[\w' ]+? (?:tramonta|sorge|si accende|si spegne|si apre|si chiude|resta \w+ per \d+ \w+|scatta|suona|arriva|torna|esce|rientra)(?: a casa| di casa)?) e (c'e' qualcuno in casa|non c'e' (?:piu )?nessuno(?: in casa| a casa)?)(?=$| (?:chiudi|apri|accendi|spegni|metti|manda|avvis|notific|avvert|ferma|abbassa|alza)\w*\b)", r"quando \2, ma solo se \3,", p)
     p = re.sub(r"\b(non c'e'? (?:piu )?nessuno) in casa (da piu di \d+ (?:minut|or)\w+)", r"\1 a casa \2", p)
     p = re.sub(r"\b(non c'e'? (?:piu )?nessuno) (?:in|a) casa (?:da|per) (?!piu)(\d+ (?:minut|or)\w+)", r"\1 a casa da piu di \2", p)
     p = re.sub(r"^(?:se|quando) ((?:la |il |lo |l')[\w' ]+?) (?:e'|e) (acces[ao]|spent[ao]) e (non c'e' nessuno in casa|c'e' qualcuno in casa)", lambda x: "quando %s %s, ma solo se %s," % (x.group(1), "si accende" if x.group(2).startswith("acces") else "si spegne", x.group(3)), p)
