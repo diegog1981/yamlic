@@ -1079,6 +1079,8 @@ def significato(p, casa):
                               [{"valore": {"testo": v}, "nome": n, "dettaglio": ""} for v, n in scelte], riscrivi=True)
     if re.search(r"\bvento\b|ventoso", p) and not re.search(r"\bvento forte\b|\b(?:c'e'|tira|soffia) (?:molto |tanto )?vento\b|\bvento (?:supera|e' sopra|va sopra|sale sopra|scende sotto|e' sotto|va sotto) ", p):
         raise Domanda("riscrivi:" + p, "Il vento non lo so gestire: servirebbe un sensore o una soglia sul meteo. Scrivi un altro evento.", riscrivi=True)
+    if re.search(r"\bfinestr\w*\b.*\b(?:e'|e|resta|rimane|rimasta|ancora|si apre|si chiude) (?:apert|chius|ancora|per\b)|\bfinestr\w* (?:apert|chius)", p) and not any(casa.classe(s) == "window" or "finestr" in casa.testo(s) for s in casa.states):
+        raise Domanda("riscrivi:" + p, "In casa non trovo sensori per le finestre: scrivi un altro evento o un'altra condizione (per esempio una porta o un orario).", riscrivi=True)
     if re.search(r"cancello.*\b(?:rimasto|ancora|e') apert|cancello apert", p) and not any(casa.classe(s) in ("gate", "garage_door", "door", "opening") and "cancell" in casa.testo(s) for s in casa.states):
         raise Domanda("riscrivi:" + p, "Non posso sapere se il cancello e aperto: in casa non trovo un sensore sul cancello.", riscrivi=True)
     m = re.fullmatch(r"(?:lascia|tieni) (.+?) acces([ao]) (?:di notte|la notte|tutta la notte|durante la notte)", p)
@@ -2221,6 +2223,11 @@ def _testo_evento(tr, casa, originale):
             return testo_ % n
         if cl in ("door", "window", "garage", "garage_door", "gate", "opening") or e.startswith("cover."):
             return "%s: aperto" % n
+    _o = re.sub(r"[ ,]*\b(?:avvisami|avvertimi|notificami|mandami una notifica)\b.*$", "", originale or "", flags=re.I)
+    _o = re.sub(r"^\s*(?:se|quando|appena)\s+", "", _o, flags=re.I)
+    _o = re.sub(r"\be\b(?= (?:aperta|aperto|chiusa|chiuso|accesa|acceso|spenta|spento|buio)\b)", "\u00e8", _o)
+    if _o.strip() and _o.strip() != (originale or "").strip():
+        return "Yamlic: " + _o.strip()[:1].upper() + _o.strip()[1:100]
     return "Yamlic: " + originale[:100]
 
 
