@@ -586,6 +586,40 @@ _PIOGGIA_INIZIO = r"(?:inizia|comincia|si mette|ricomincia) a piovere|piove|piov
 _ESTERNO = {"esterna", "esterno", "fuori", "esterne", "esterni", "esterior"}
 
 
+def _gruppo_persone(t, casa):
+    """'diego e martina sono fuori' -> (ids, 'home'|'not_home') oppure None."""
+    pers = {_n(casa.nome(s["entity_id"])).split()[0]: s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) == "person" and _n(casa.nome(s["entity_id"]))}
+    if len(pers) < 2:
+        return None
+    nomi = "|".join(re.escape(n) for n in pers)
+    m = re.fullmatch(r"((?:%s)(?:(?:,| e) (?:%s))+) (?:sono |siamo |risultano )?(fuori(?: casa| di casa)?|usciti|usciti di casa|via|a casa|in casa|rientrati|tornati|escono(?: di casa)?|rientrano|tornano|arrivano)" % (nomi, nomi), t)
+    if not m:
+        return None
+    ids = [pers[n] for n in re.findall(nomi, m.group(1))]
+    return ids, ("not_home" if re.match(r"fuori|usciti|via|escono", m.group(2)) else "home")
+
+
+def _vento(m, casa, avv):
+    w = _meteo(casa)
+    if not w:
+        return None
+    n = float(m.group("n").replace(",", "."))
+    unit = (m.group("u") or "km/h").lower().replace(" ", "")
+    att = [s for s in casa.states if s["entity_id"] == w][0].get("attributes") or {}
+    eu = str(att.get("wind_speed_unit") or "km/h").lower()
+    if unit in ("m/s", "ms") and eu in ("km/h", "kmh"):
+        n = round(n * 3.6, 1)
+    elif unit in ("km/h", "kmh", "kmall'ora") and eu in ("m/s", "ms"):
+        n = round(n / 3.6, 1)
+    avv.append("vento preso dal meteo (%s): sono previsioni online, non un anemometro" % casa.nome(w))
+    sopra = m.group("o") in ("supera", "e' sopra", "va sopra", "sale sopra")
+    d = {"entity_id": w, "attribute": "wind_speed", ("above" if sopra else "below"): int(n) if n == int(n) else n}
+    return d
+
+
+_VENTO = r"(?:il )?vento (?P<o>supera|e' sopra|va sopra|sale sopra|scende sotto|e' sotto|va sotto) (?:i |il )?(?P<n>\d+(?:[.,]\d+)?) ?(?P<u>km/h|kmh|km all'ora|m/s)?"
+
+
 def _meteo(casa):
     w = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) == "weather" and casa.vivo(s) and "temperature" in (s.get("attributes") or {})]
     return w[0] if len(w) == 1 else None
@@ -718,6 +752,18 @@ def evento(testo, casa, io, avv):
     porta = porta_finestra(t, casa)
     if porta:
         return fine({"trigger": "state", "entity_id": porta[0], "to": porta[1]})
+    gp = _gruppo_persone(t, casa)
+    if gp:
+        ids, st = gp
+        tmpl = " and ".join("is_state('%s', '%s')" % (i, st) for i in ids)
+        return fine({"trigger": "template", "value_template": "{{ %s }}" % tmpl})
+    mv = re.fullmatch(_VENTO, t)
+    if mv:
+        d = _vento(mv, casa, avv)
+        if d is None:
+            _manca(casa, t, "il meteo (weather)", "per esempio un orario")
+            return None
+        return fine(dict(d, trigger="numeric_state"))
     persone = {_n(casa.nome(s["entity_id"])).split()[0]: s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) == "person"}
     for nome, eid in persone.items():
         if re.fullmatch(r"(?:%s (?:esce|va via)(?: di casa| da casa)?|(?:esce|va via) %s(?: di casa)?)" % (nome, nome), t):
@@ -926,6 +972,17 @@ def condizione(testo, casa, avv):
         return {"condition": "state", "entity_id": "sun.sun", "state": "below_horizon"}
     if re.fullmatch(r"(?:e' |e |c'e' )?(?:ancora )?(?:giorno|chiaro|luce)|(?:solo |soltanto )?(?:di|durante il) giorno", t):
         return {"condition": "state", "entity_id": "sun.sun", "state": "above_horizon"}
+    gp = _gruppo_persone(t, casa)
+    if gp:
+        ids, st = gp
+        return {"condition": "and", "conditions": [{"condition": "state", "entity_id": i, "state": st} for i in ids]}
+    mv = re.fullmatch(_VENTO, t)
+    if mv:
+        d = _vento(mv, casa, avv)
+        if d is None:
+            _manca(casa, t, "il meteo (weather)", "per esempio un orario")
+            return None
+        return dict(d, condition="numeric_state")
     for s_ in casa.states:
         if core._dom(s_["entity_id"]) == "person":
             nome = _n(casa.nome(s_["entity_id"])).split()[0]
@@ -1017,7 +1074,7 @@ def significato(p, casa):
             if m:
                 raise Domanda("riscrivi:" + m.group(0), "\"%s\": a che ora?" % testo,
                               [{"valore": {"testo": v}, "nome": n, "dettaglio": ""} for v, n in scelte], riscrivi=True)
-    if re.search(r"\bvento\b|ventoso", p):
+    if re.search(r"\bvento\b|ventoso", p) and not re.search(r"\bvento forte\b|\b(?:c'e'|tira|soffia) (?:molto |tanto )?vento\b|\bvento (?:supera|e' sopra|va sopra|sale sopra|scende sotto|e' sotto|va sotto) ", p):
         raise Domanda("riscrivi:" + p, "Il vento non lo so gestire: servirebbe un sensore o una soglia sul meteo. Scrivi un altro evento.", riscrivi=True)
     if re.search(r"cancello.*\b(?:rimasto|ancora|e') apert|cancello apert", p) and not any(casa.classe(s) in ("gate", "garage_door", "door", "opening") and "cancell" in casa.testo(s) for s in casa.states):
         raise Domanda("riscrivi:" + p, "Non posso sapere se il cancello e aperto: in casa non trovo un sensore sul cancello.", riscrivi=True)
@@ -1171,6 +1228,13 @@ def parlato(p):
     p = re.sub(r"\b(?:il )?consumo(?: (?:della|di|in|totale della) casa| totale)? (?=(?:supera|e' sopra|scende sotto|e' sotto|va sotto|va sopra))", "la potenza della casa ", p)
     p = re.sub(r"\b(?:il )?consumo (?:del|della|dell'|dello) (\w+) (?=(?:supera|e' sopra|scende sotto|e' sotto))", lambda x: "la potenza %s %s " % ("della" if x.group(1).endswith(("a", "trice")) else "del", x.group(1)), p)
     p = re.sub(r"\b(?:il )?(fotovoltaico|impianto fotovoltaico|solare|impianto solare) produce (piu|meno) di (\d+)", lambda x: "la potenza del fotovoltaico %s %s" % ("supera" if x.group(2) == "piu" else "scende sotto", x.group(3)), p)
+    p = re.sub(r"\b(?:c'e'|tira|soffia) (?:molto |tanto )?vento(?: forte)?\b|\bvento forte\b|\bc'e' (?:molto |tanto )vento\b", "il vento supera 40 km/h", p)
+    p = re.sub(r"\b(?:il |l')?(?:sensore|igrometro|termometro) (?:di |della |del |dell')?(umidita|temperatura|luminosita|potenza)\b", r"la \1", p)
+    p = re.sub(r"\btemperatura (?:del|dal) termometro (?:del |della |dello |dell'|in |nel |nella )", "temperatura \u0001", p).replace("temperatura \u0001", "temperatura del ")
+    p = re.sub(r"^(.+?) (?:se|quando) (.+?) (?:quando|mentre|se) (?:io )?(sono|non sono) (fuori(?: di)? casa|via|a casa|in casa)$", lambda x: "quando %s, ma solo se %s, %s" % (x.group(2), ("non sono a casa" if (x.group(4).startswith(("fuori", "via")) and x.group(3) == "sono") or (x.group(3) == "non sono" and x.group(4).endswith("casa") and not x.group(4).startswith("fuori")) else "sono a casa"), x.group(1)), p)
+    p = re.sub(r"^((?:imposta|metti|porta|regola) (?:il |la |lo |l')?(?:termostato|climatizzatore|condizionatore|stufa|riscaldamento|caldaia)[\w ]*?) a (\d+) gradi alle (\S+) e a (\d+)(?: gradi)? alle (\S+)$", r"alle \3 \1 a \2 gradi e alle \5 \1 a \4 gradi", p)
+    p = re.sub(r"^((?:imposta|metti|porta|regola) (?:il |la |lo |l')?(?:termostato|climatizzatore|condizionatore|stufa|riscaldamento|caldaia)[\w ]*?) a (\d+) gradi (quando (?:esco|vado via)[^,]*?) e a (\d+)(?: gradi)? (quando (?:torno|rientro|arrivo)[^,]*)$", r"\3 \1 a \2 gradi e \5 \1 a \4 gradi", p)
+    p = re.sub(r"\b(?:passa|entra|esce|c'e') (?:dell'|l')?acqua\b", "c'e' una perdita", p)
     p = re.sub(r"\b(?:a )?mezzogiorno e mezz[ao]\b", "alle 12:30", p)
     p = re.sub(r"\b(?:a )?mezzanotte e mezz[ao]\b", "alle 0:30", p)
     p = re.sub(r"\bquando sono le (?=\d)", "alle ", p)
