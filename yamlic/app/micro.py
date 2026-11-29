@@ -878,6 +878,12 @@ def condizione(testo, casa, avv):
     """'la tv del soggiorno e' accesa' / 'c'e' qualcuno in casa'"""
     casa.in_condizione = True
     t = nomi_persone(" ".join(testo.split()), casa)
+    mg = re.fullmatch(r"(?:e' )?il (?:giorno )?(\d{1,2}|primo|ultimo) (?:giorno )?del mese", t)
+    if mg:
+        v = mg.group(1)
+        if v == "ultimo":
+            return {"condition": "template", "value_template": "{{ (now() + timedelta(days=1)).day == 1 }}"}
+        return {"condition": "template", "value_template": "{{ now().day == %d }}" % (1 if v == "primo" else int(v))}
     mg = re.fullmatch(r"(?:il |la )?(cancello|portone|garage) (?:e'|e|resta|rimane) (?:ancora )?(apert[oa]|chius[oa])", t)
     if mg:
         porta = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) in ("cover", "binary_sensor") and casa.vivo(s) and mg.group(1) in casa.testo(s)
@@ -1268,6 +1274,11 @@ def parlato(p):
     p = re.sub(r"^(quando|se|appena) ([a-z]+ (?:esce|parte|se ne va|e' uscit[ao])(?: di casa)?|esco(?: di casa)?|(?:io )?esco) e non c'e'? (?:piu )?nessuno(?: in casa)?(?=$| (?:chiudi|apri|accendi|spegni|metti|manda|avvis|notific|avvert|ferma|abbassa|alza)\w*\b)", r"quando \2, ma solo se non c'e' nessuno in casa,", p)
     p = re.sub(r"^(?:se|quando) (.+?) (?:resta|rimane) (acces[ao]|spent[ao]|apert[ao]|chius[ao]) (?:dopo|oltre) (?:la )?mezzanotte(?= |$)", r"a mezzanotte, ma solo se \1 e' \2,", p)
     p = re.sub(r"\b(?:manda|invia)(?:gli|le)? (?:una |un )?(?:notifica|messaggio) (?:a|per) ([a-z]{3,})\b(?! (?:con|che|dicendo|__msg__))", r"avvisa \1", p)
+    p = re.sub(r"^ogni (primo|ultimo|\d{1,2})(?: giorno)? del mese (alle \S+)", r"\2, ma solo se e' il giorno \1 del mese,", p)
+    p = re.sub(r"^(quando|se) (.+?) (?:e'|e) (acces[ao]|spent[ao]) (dopo le \d+(?:[:.]\d+)?|prima delle \d+(?:[:.]\d+)?|di notte)(?=$| (?:chiudi|apri|accendi|spegni|metti|manda|avvis|notific|avvert|ferma|abbassa|alza)\w*\b)", lambda x: "quando %s %s, ma solo %s," % (x.group(2), "si accende" if x.group(3).startswith("acces") else "si spegne", x.group(4)), p)
+    p = re.sub(r"^(?:se|quando) ([a-z]+ (?:e'|e) (?:fuori|a casa|in casa)) e (?:la |il )?(porta|finestra|garage|cancello|portone)( \w+)? (?:e'|e) apert[oa](?=$| (?:chiudi|apri|accendi|spegni|metti|manda|avvis|notific|avvert|ferma|abbassa|alza)\w*\b)", r"quando la \2\3 si apre, ma solo se \1,", p)
+    p = re.sub(r"\bnessuno (?:e'|e) (?:a|in) casa\b", "non c'e' nessuno in casa", p)
+    p = re.sub(r"^(?:se|quando) ((?:la |il |lo |l')[\w' ]+?) (?:e'|e) (acces[ao]|spent[ao]) e (non c'e' nessuno in casa|c'e' qualcuno in casa)", lambda x: "quando %s %s, ma solo se %s," % (x.group(1), "si accende" if x.group(2).startswith("acces") else "si spegne", x.group(3)), p)
     p = re.sub(r"\b(luci|luce|lampade|lampada|faretti) (salotto|soggiorno|cucina|camera|camera da letto|bagno|ingresso|corridoio|studio|garage|cameretta|giardino|terrazzo|balcone|taverna|mansarda|lavanderia|sala)\b(?! (?:di|del|della))", lambda x: "%s %s %s" % (x.group(1), "nella" if x.group(2) in ("cucina","camera","camera da letto","cameretta","taverna","mansarda","lavanderia","sala") else "nel" if x.group(2) not in ("ingresso","corridoio","garage") else "in", x.group(2)) if x.group(2) not in ("ingresso","corridoio","garage") else "%s in %s" % (x.group(1), x.group(2)), p)   # "luci salotto" = "luci in salotto"
     p = re.sub(r"\b(?:fai |far |fa' )?lampegg\w+", "accendi lampeggio", p)   # "fai lampeggiare le luci" = accendi con flash
     p = re.sub(r"\b(resta|rimane|restano|rimangono) (apert\w|acces\w|chius\w|spent\w) (\d+ (?:second|minut|or[ae]))", r"\1 \2 per \3", p)
