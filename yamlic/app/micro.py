@@ -990,6 +990,9 @@ def condizione(testo, casa, avv):
             if m_:
                 dentro = m_.group("d").endswith("casa") and not m_.group("d").startswith("fuori")
                 return {"condition": "state", "entity_id": s_["entity_id"], "state": "home" if dentro != bool(m_.group("no")) else "not_home"}
+    if re.fullmatch(r"(?:nessuna luce|nessuna lampada|nessuna delle luci|(?:tutte )?le luci (?:sono )?(?:tutte )?spente|tutte le luci (?:sono )?spente)(?: (?:e'|e|risulta|resta) (?:accesa|accese))?(?: in casa)?", t):
+        ids = casa.luci()
+        return {"condition": "state", "entity_id": ids, "state": "off", "match": "all"} if ids else None
     if re.fullmatch(r"(?:le )?luci (?:sono )?(?:(?:rimaste|restate|ancora) )?accese", t):
         ids = casa.luci()
         return {"condition": "state", "entity_id": ids, "state": "on", "match": "any"} if ids else None
@@ -1212,6 +1215,7 @@ def ore_lettere(p):
 
 def parlato(p):
     """Forme parlate -> forme che le regole capiscono (usata anche dal controllo finale)."""
+    p = re.sub(r"\b\u00e8\b", "e'", p)
     # "quando arrivo a casa e fa buio" = evento + condizione (non due eventi)
     p = re.sub(r"\b(quando|appena) ((?:arrivo|torno|rientro|esco|arriva|torna|rientra|esce|si apre|si chiude|passa|entra)\b[^,]*?) (?:e|ed) (?:fa|e'|e) (?:gia )?(buio|notte)\b", r"\1 \2, ma solo se e \3", p)
     p = re.sub(r"\b(?:tra|fra) le (\d{1,2}(?:[:.]\d{2})?) e le (\d{1,2}(?:[:.]\d{2})?)", r"dalle \1 alle \2", p)
@@ -1235,6 +1239,10 @@ def parlato(p):
     p = re.sub(r"^((?:imposta|metti|porta|regola) (?:il |la |lo |l')?(?:termostato|climatizzatore|condizionatore|stufa|riscaldamento|caldaia)[\w ]*?) a (\d+) gradi alle (\S+) e a (\d+)(?: gradi)? alle (\S+)$", r"alle \3 \1 a \2 gradi e alle \5 \1 a \4 gradi", p)
     p = re.sub(r"^((?:imposta|metti|porta|regola) (?:il |la |lo |l')?(?:termostato|climatizzatore|condizionatore|stufa|riscaldamento|caldaia)[\w ]*?) a (\d+) gradi (quando (?:esco|vado via)[^,]*?) e a (\d+)(?: gradi)? (quando (?:torno|rientro|arrivo)[^,]*)$", r"\3 \1 a \2 gradi e \5 \1 a \4 gradi", p)
     p = re.sub(r"\b(?:passa|entra|esce|c'e') (?:dell'|l')?acqua\b", "c'e' una perdita", p)
+    p = re.sub(r"\b(quando|appena) (apro|chiudo|apri|chiudi) ((?:la |il |lo )\w+(?: d'ingresso| di casa| del \w+)?) (?:ed|e) (?:e'|e|\u00e8) ", r"\1 \2 \3, ma solo se e' ", p)
+    p = re.sub(r"\b(?:ma )?(?:solo )?se e' (?=dopo il tramonto|dopo l'alba|prima dell'alba|prima del tramonto|dopo le \d|prima delle \d)", "", p)
+    p = re.sub(r"\b(dopo il tramonto|dopo l'alba|prima dell'alba|prima del tramonto|di notte|di giorno|dopo le \d+(?:[:.]\d+)?|prima delle \d+(?:[:.]\d+)?) (?:e|ed) (?=nessuna |nessun |non c'e' |tutte le luci|le luci )", r"\1, ma solo se ", p)
+    p = re.sub(r"(ma solo se [^,]+?) (?=(?:%s|metti|imposta)\w*\b)" % _V, r"\1, ", p)
     p = re.sub(r"\b(?:a )?mezzogiorno e mezz[ao]\b", "alle 12:30", p)
     p = re.sub(r"\b(?:a )?mezzanotte e mezz[ao]\b", "alle 0:30", p)
     p = re.sub(r"\bquando sono le (?=\d)", "alle ", p)
