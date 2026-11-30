@@ -170,6 +170,7 @@ class Relay:
         self.buckets = {}
         self.others = list(other_relays)
         self.client_per_min = client_per_min
+        self.sale = os.urandom(16).hex()   # cambia a ogni riavvio, mai salvato
         self.stats = {"jobs": 0, "riusciti": 0, "err": 0, "since": int(time.time())}
         self.segn_file = os.environ.get("YAMLIC_SEGNALAZIONI", "/opt/yamlic/data/segnalazioni.jsonl")
         self.segn_ip = {}          # ip -> orari degli ultimi invii
@@ -355,7 +356,11 @@ class Relay:
                     ident = node_id(m["sp"])
                     # i clienti possono avere piu connessioni insieme (richieste in parallelo): chiave unica per connessione
                     me = ident if "node" in m.get("roles", []) else ident + ":" + os.urandom(3).hex()
-                    self.peers[me] = {"ws": ws, "sp": m["sp"], "ep": m["ep"], "bind": m.get("bind", ""), "roles": m.get("roles", []), "cap": m.get("cap", {}), "ident": ident}
+                    nodo = "node" in m.get("roles", [])
+                    ip = req.headers.get("X-Real-IP") or req.remote or "?"
+                    # limite: per i nodi l'identita; per i clienti (identita nuova a ogni richiesta) l'indirizzo, solo in memoria
+                    self.peers[me] = {"ws": ws, "sp": m["sp"], "ep": m["ep"], "bind": m.get("bind", ""), "roles": m.get("roles", []), "cap": m.get("cap", {}),
+                                      "ident": ident if nodo else "ip:" + hashlib.sha256((self.sale + ip).encode()).hexdigest()[:16]}
                     await ws.send_json({"t": "ok", "id": ident, "relays": self.others})
                     continue
                 await self.handle(me, m)

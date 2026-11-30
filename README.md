@@ -23,7 +23,7 @@ Non salva nulla da solo (opzione `allow_create` spenta).
 4. Apri "La tua casa" e rispondi alle domande; nelle opzioni imposta la tua persona (`io_person`).
 
 ## Rete o tutto in casa
-- **Di base (`auto`)**: non scarica nessun modello. I pezzi che le regole non capiscono vanno a un nodo della rete. Prima di partire nomi, entità e testi conosciuti vengono sostituiti da codici: è **pseudonimizzazione, non anonimizzazione**, e non garantisce di togliere ogni dato personale. Il contenuto è cifrato fino al nodo, ma il nodo lo decifra per rispondere e chi lo gestisce potrebbe registrarlo. Ogni installazione ha un'identità crittografica fissa, quindi le sue richieste sono riconoscibili come provenienti dalla stessa installazione.
+- **Di base (`auto`)**: non scarica nessun modello. I pezzi che le regole non capiscono vanno a un nodo della rete. Prima di partire nomi, entità e testi conosciuti vengono sostituiti da codici: è **pseudonimizzazione, non anonimizzazione**, e non garantisce di togliere ogni dato personale. Il contenuto è cifrato fino al nodo, ma il nodo lo decifra per rispondere e chi lo gestisce potrebbe registrarlo. Dalla 0.4.93 ogni richiesta usa un'identità crittografica nuova, quindi le richieste non sono collegabili tra loro dall'identità (lo smistatore vede comunque l'indirizzo IP, come ogni server).
 - **Tutto in casa (`locale`)**: metti "Dove far girare il modello" su `locale` e riavvia. Al primo avvio scarica il modello (circa 1 GB); poi la generazione resta in casa e Yamlic non contatta la rete (dalla 0.4.92). Servono almeno 4 core e 4 GB di RAM liberi; è più lento della rete. Per zero contatti anche all'avvio, spegni pure `usa_rete`.
 - **Tuo server del modello**: imposta `llm_url` (e `llm_key`) per usare un tuo server llama.cpp.
 
@@ -33,7 +33,7 @@ Se ti interessano presenza in casa, allarmi e abitudini, usa `locale`.
 Con "Metti a disposizione il tuo server" acceso, il tuo server risponde alle richieste degli altri utenti con il modello: serve solo a distribuire la potenza di calcolo. Non addestra niente e lavora solo quando la macchina è libera. Riceve le frasi degli altri pseudonimizzate (codici al posto dei nomi conosciuti). Al primo avvio scarica il modello (circa 1 GB); servono almeno 4 core e 4 GB di RAM liberi.
 
 ## Segnalazioni e addestramento
-Quando un risultato è sbagliato puoi premere "Invia a Diego": parte solo se lo premi e dopo averti mostrato cosa invia. È pseudonimizzata, non anonima: la nota che scrivi non viene ripulita, quindi non metterci dati personali. L'indirizzo IP non viene salvato (dalla 0.4.92 del server di raccolta).
+Quando un risultato è sbagliato puoi premere "Invia a Diego": parte solo se lo premi e dopo averti mostrato cosa invia. È pseudonimizzata, non anonima: dalla 0.4.93 anche la nota passa dalla sostituzione dei nomi conosciuti, ma non metterci comunque dati personali. L'indirizzo IP non viene salvato (dalla 0.4.92 del server di raccolta).
 Non c'è addestramento automatico, né sui server degli utenti: le segnalazioni vengono controllate a mano, quelle scelte diventano esempi nuovi, il modello viene riaddestrato su un server separato e poi i nodi scaricano la versione nuova.
 
 ## Sicurezza della pagina

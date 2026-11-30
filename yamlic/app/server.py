@@ -275,7 +275,7 @@ def text_of(res):
     return res["choices"][0]["message"]["content"]
 
 
-VERSIONE = "0.4.92"
+VERSIONE = "0.4.93"
 _RETE = {"t": 0, "v": None}
 
 
@@ -454,7 +454,7 @@ def _genera_uno(prompt, scelte=None, persona="", salta=False, stati=None, micro_
                     return True
             def chiedi():
                 with RETE_LOCK:   # lo smistatore vecchio perde le richieste parallele della stessa identita
-                    return asyncio.run(rete.ask(IDENT, RELAYS, payload, accept=accept, direct=flag("diretto"), ice=ICE,
+                    return asyncio.run(rete.ask(rete.Identity(), RELAYS, payload, accept=accept, direct=flag("diretto"), ice=ICE,
                                             adaptive=flag("voto_adattivo", True), escalate=dubbio, firma=lambda r: core.firma(core.extract_yaml(text_of(r)))))
             try:
                 res, node = chiedi()
@@ -523,7 +523,7 @@ def _genera_uno(prompt, scelte=None, persona="", salta=False, stati=None, micro_
                 break
             if via != "locale":
                 with RETE_LOCK:
-                    r2, node2 = asyncio.run(rete.ask(IDENT, RELAYS, dict(payload, messages=nuovi, temperature=0.1 + 0.2 * giri), accept=accept, direct=flag("diretto"), ice=ICE))
+                    r2, node2 = asyncio.run(rete.ask(rete.Identity(), RELAYS, dict(payload, messages=nuovi, temperature=0.1 + 0.2 * giri), accept=accept, direct=flag("diretto"), ice=ICE))
             else:
                 r2 = llm_call(dict(req, messages=nuovi))
             testo_prec = text_of(r2)
@@ -773,7 +773,7 @@ def modifica(d):
                 except Exception:
                     return False
             try:
-                res, node = asyncio.run(rete.ask(IDENT, RELAYS, payload, accept=accept, direct=flag("diretto"), ice=ICE))
+                res, node = asyncio.run(rete.ask(rete.Identity(), RELAYS, payload, accept=accept, direct=flag("diretto"), ice=ICE))
                 y, via = anon.restore(core.extract_yaml(text_of(res))), "rete:" + node[:6]
             except Exception as ex:
                 return {"error": "rete non disponibile: %s" % ex}
@@ -795,6 +795,15 @@ def modifica(d):
 def segnala(d):
     """Invia al relay (https) una segnalazione pseudonimizzata, solo su richiesta esplicita dell'utente."""
     s = d.get("segn") or {}
+    nota = str(d.get("nota", ""))[:600]
+    if nota.strip():   # anche la nota passa dalla pseudonimizzazione (nomi di entita, persone, zone)
+        try:
+            st = ha("/states")
+            nota = core.Anon([(x["entity_id"], (x.get("attributes") or {}).get("friendly_name", "")) for x in st], nota,
+                             [(x.get("attributes") or {}).get("friendly_name", "") for x in st]).prompt
+        except Exception:
+            return 400, {"error": "non riesco a ripulire la nota: inviala vuota"}
+    d = dict(d, nota=nota)
     body = {"v": VERSIONE, "via": str(d.get("via", ""))[:40], "prompt": str(s.get("prompt", ""))[:600], "yaml": str(s.get("yaml", ""))[:6000],
             "problems": [str(p)[:300] for p in (s.get("problems") or [])][:12], "nota": str(d.get("nota", ""))[:600]}
     ultimo = "nessuno smistatore"
