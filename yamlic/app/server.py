@@ -332,7 +332,7 @@ def text_of(res):
     return res["choices"][0]["message"]["content"]
 
 
-VERSIONE = "0.4.103"
+VERSIONE = "0.4.104"
 _RETE = {"t": 0, "v": None}
 
 
@@ -848,6 +848,10 @@ def modifica(d):
             return {"error": "nessun modello disponibile per questa modifica"}
     y, tolte = core.clean(y, known)
     y = core.via_pausa(y, istr) if False else y
+    if via != "regole":   # controllo nostro: i dispositivi nuovi scelti dall'AI devono essere nominati nella modifica
+        nuovi = [e for e in verifica.non_giustificati(istr, y, states) if not re.search(r"(?<![\w.])%s(?![\w])" % re.escape(e), y0)]
+        if nuovi:
+            return {"error": "Non sono sicuro di quale dispositivo intendi (l'AI proponeva %s). Scrivi il nome come lo vedi in Home Assistant." % ", ".join(nomi.get(e) or e for e in nuovi)}
     problems = core.validate(y, known, istr, remote=via != "locale" and via != "regole") + extra
     if tolte:
         problems.append("entita non trovate in casa, tolte dall'elenco: " + ", ".join(tolte))
