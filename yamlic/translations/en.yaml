@@ -25,7 +25,7 @@ configuration:
     description: "Connects your server straight to the node, without the relay. Both sides see each other's IP address. Leave off if unsure."
   model:
     name: Local model
-    description: "0.5b is lighter, 1.5b is more accurate. Only downloaded if your server acts as a node, you choose locale or you do not use the network."
+    description: "0.5b is lighter (400 MB), 1.5b is more accurate (1 GB). Both trained for Yamlic. Only downloaded if your server acts as a node, you choose locale or you do not use the network."
   context:
     name: Context length
     description: "How much text the local model can read at once. Leave 2048 unless you have problems."

@@ -5,7 +5,7 @@ Yamlic (Yaml Intelligent Creator) e un add-on di Home Assistant: scrivi in itali
 ## Cosa succede quando scrivi una frase
 1. L'add-on legge entità e aree di Home Assistant.
 2. Regole fisse, in casa, capiscono la frase a pezzi (quando, condizioni, cosa fare) e scelgono i dispositivi. Se qualcosa è ambiguo fanno una domanda.
-3. Solo i pezzi non capiti vanno a un piccolo modello AI (Qwen2.5-Coder 1.5B con LoRA): in casa (modo locale) o sulla rete di nodi, se l'hai scelta al primo avvio.
+3. Solo i pezzi non capiti vanno a un piccolo modello AI (Qwen2.5-Coder 1.5B o 0.5B, addestrati con LoRA): in casa (modo locale) o sulla rete di nodi, se l'hai scelta al primo avvio.
 4. La risposta dell'AI viene ricontrollata: dispositivi che la frase non nomina, servizi inesistenti, serrature e allarmi non richiesti vengono scartati.
 5. Ti mostra un riassunto e l'YAML con gli avvisi. Non salva nulla da solo: `allow_create` è spento di default.
 

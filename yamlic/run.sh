@@ -28,13 +28,17 @@ if [ "$NEED_MODEL" = "1" ]; then
   [ -n "$CTX" ] || CTX=2048
   SHA=""; BASE_FILE=""; BASE_URL=""
   if [ "$MODEL" = "0.5b" ]; then
-    FILE=qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
-    URL=https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/$FILE
+    # modello addestrato per Yamlic (v7, 0.5B); se non e raggiungibile si usa il modello base
+    FILE=yamlic-v7-0.5b.gguf
+    URL=https://llm.narriq.app/modello/yamlic-v7-0.5b.gguf
+    SHA=4f9908de5e830446db056c65f0e9f10db1469462706fbc6b33125b22ae9e37b1
+    BASE_FILE=qwen2.5-coder-0.5b-instruct-q4_k_m.gguf
+    BASE_URL=https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/$BASE_FILE
   else
-    # modello addestrato per Yamlic (v2); se non e raggiungibile si usa il modello base
-    FILE=yamlic-v2.gguf
-    URL=https://llm.narriq.app/modello/yamlic-v2.gguf
-    SHA=e85bcaba6549bbed049cbdae9a71aab378327e08ef9c64faf6a899209aec7402
+    # modello addestrato per Yamlic (v7, 1.5B); se non e raggiungibile si usa il modello base
+    FILE=yamlic-v7-1.5b.gguf
+    URL=https://llm.narriq.app/modello/yamlic-v7-1.5b.gguf
+    SHA=a58c6dd910aad32e496d6f604be071be55338c3faf57cc84714b78a265472b33
     BASE_FILE=qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
     BASE_URL=https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/$BASE_FILE
   fi
@@ -50,6 +54,12 @@ if [ "$NEED_MODEL" = "1" ]; then
         echo "Download del modello fallito"; exit 1
       fi
     fi
+  fi
+  # tolgo le versioni vecchie del modello Yamlic (solo se quello nuovo e presente)
+  if [ "$FILE" = "yamlic-v7-0.5b.gguf" ] || [ "$FILE" = "yamlic-v7-1.5b.gguf" ]; then
+    for v in /data/models/yamlic-v2.gguf /data/models/yamlic-v6*.gguf; do
+      [ -e "$v" ] && rm -f "$v"
+    done
   fi
   THREADS=$(( $(nproc) > 1 ? $(nproc) - 1 : 1 ))
   nice -n 10 /app/llama-server -m "/data/models/$FILE" --host 127.0.0.1 --port 8080 -c "$CTX" -t "$THREADS" &

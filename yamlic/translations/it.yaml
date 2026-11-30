@@ -25,7 +25,7 @@ configuration:
     description: "Collega direttamente il tuo server al nodo, senza passare dallo smistatore. Attenzione: i due vedono l'indirizzo IP l'uno dell'altro. Lascialo spento se non sai cosa fa."
   model:
     name: Modello locale
-    description: "0.5b è più leggero, 1.5b è più preciso. Si scarica solo se il tuo server fa da nodo, se scegli locale o se non usi la rete."
+    description: "0.5b è più leggero (400 MB), 1.5b è più preciso (1 GB). Entrambi addestrati per Yamlic. Si scarica solo se il tuo server fa da nodo, se scegli locale o se non usi la rete."
   context:
     name: Lunghezza del contesto
     description: "Quanto testo il modello locale può leggere in una volta. Lascia 2048 se non hai problemi."
