@@ -90,6 +90,19 @@ def _vocabolario():
     return _VOCAB[0]
 
 
+_QV = {}
+
+
+def _quasi_vocab(w):
+    """Parola con un refuso ("rsta", "accnedi"): resta in chiaro se e quasi uguale a una parola del vocabolario (non e un dato personale)."""
+    if len(w) < 4:
+        return False
+    if w not in _QV:
+        import difflib
+        _QV[w] = bool(difflib.get_close_matches(w, [v for v in _vocabolario() if abs(len(v) - len(w)) <= 1], n=1, cutoff=0.86))
+    return _QV[w]
+
+
 def _dom(eid):
     return eid.split(".", 1)[0]
 
@@ -125,7 +138,7 @@ class Anon:
                 self._add_tok(t)
         # parole che non fanno parte del vocabolario delle automazioni (nomi, luoghi, parenti...): escono come codici
         for t in TOK.findall(prompt):
-            if len(t) >= 3 and not t.isdigit() and _norm_w(t) not in _vocabolario():
+            if len(t) >= 3 and not t.isdigit() and _norm_w(t) not in _vocabolario() and not _quasi_vocab(_norm_w(t)):
                 self._add_tok(t)
         # nomi propri scritti con la maiuscola (non a inizio frase): escono come codici
         for m in re.finditer(r"(?<![.!?]\s)(?<!^)\b([A-ZÀ-Ý][a-zà-ÿ]{2,})\b", prompt.strip()):
