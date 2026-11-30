@@ -1234,9 +1234,55 @@ def ore_lettere(p):
     return re.sub(r"\b(alle|dalle|dopo le|prima delle|tra le|fra le|e le|entro le)\s+(?:ore\s+)?%s(?:\s+e\s+(mezza|mezzo|un quarto|tre quarti|\d{2}))?(?:\s+%s)?\b" % (num, _PARTE), conv, p)
 
 
+_CHIAVI = ("tramonto", "piovere", "piove", "inizia", "tapparelle", "tapparella", "accendi", "spegni", "ingresso", "corridoio", "soggiorno", "salotto",
+          "cucina", "camera", "cameretta", "bagno", "giardino", "garage", "terrazzo", "lavanderia", "taverna", "studio", "temperatura", "movimento",
+          "finestra", "notifica", "avvisami", "lunedi", "martedi", "mercoledi", "giovedi", "venerdi", "sabato", "domenica", "minuti", "nessuno",
+          "quando", "luce", "luci", "tutte", "chiudi", "abbassa", "ventola", "termostato")
+
+
+def _refuso(w):
+    """Una lettera in piu, in meno o scambiata in una parola chiave: una lettera sbagliata in "tramonto". Solo se la parola non esiste per Yamlic."""
+    if w in _CHIAVI or w in _PAROLE_NOTE():
+        return w
+    import difflib
+    m = difflib.get_close_matches(w, _CHIAVI, n=1, cutoff=0.9)
+    if not m or m[0][:-1] == w[:-1] or m[0][:-2] == w[:-2]:   # terrazza/terrazzo, camere/camera: parole vere, non refusi
+        return w
+    return m[0]
+
+
+_PN = []
+
+
+def _PAROLE_NOTE():
+    if not _PN:
+        import os
+        try:
+            _PN.append(set(re.findall(r"[a-z]{5,}", open(os.path.abspath(__file__), encoding="utf-8").read())))
+        except Exception:
+            _PN.append(set())
+    return _PN[0]
+
+
 def parlato(p):
     """Forme parlate -> forme che le regole capiscono (usata anche dal controllo finale)."""
     p = re.sub(r"\b\u00e8\b", "e'", p)
+    # cortesie e giri di frase davanti alla richiesta
+    p = re.sub(r"^(?:per (?:favore|piacere),? |vorrei che |voglio che |fai (?:in modo )?che |puoi fare (?:in modo )?che |potresti |mi fai il favore di |ti chiedo di )+", "", p.strip())
+    p = re.sub(r",? (?:per (?:favore|piacere)|grazie)\.?$", "", p)
+    # refusi frequenti sulle parole chiave (solo parole che non esistono)
+    p = re.sub(r"\b[a-z]{5,}\b", lambda m: _refuso(m.group(0)), p)
+    p = re.sub(r"\ball(?= \d)", "alle", p)
+    # verbi in altre forme
+    if not re.search(r"\b(?:allarme|antifurto|sirena)\b", p):
+        p = re.sub(r"\bdisattiva(?:re|mi|la|le|lo|li)?\b", "spegni", p)
+        p = re.sub(r"\battiva(?:re|mi)?\b(?! (?:la |una |il )?(?:scena|modalita|routine|script))", "accendi", p)
+        p = re.sub(r"\battivala\b", "accendila", p)
+    p = re.sub(r"\bspeng(?:i|ere|imi)\b", "spegni", p)
+    p = re.sub(r"\bmetti (?:acces[ao]|accese|accesi)\b", "accendi", p)
+    p = re.sub(r"\b(?:cala|tira giu|metti giu)\b", "abbassa", p)
+    p = re.sub(r"\btira su\b", "alza", p)
+    p = re.sub(r"\bnotificamelo\b", "avvisami", p)
     # "quando arrivo a casa e fa buio" = evento + condizione (non due eventi)
     p = re.sub(r"\b(quando|appena) ((?:arrivo|torno|rientro|esco|arriva|torna|rientra|esce|si apre|si chiude|passa|entra)\b[^,]*?) (?:e|ed) (?:fa|e'|e) (?:gia )?(buio|notte)\b", r"\1 \2, ma solo se e \3", p)
     p = re.sub(r"\b(?:tra|fra) le (\d{1,2}(?:[:.]\d{2})?) e le (\d{1,2}(?:[:.]\d{2})?)", r"dalle \1 alle \2", p)
@@ -2065,6 +2111,8 @@ def _costruisci(prompt, casa, notify, io, chiedi):
             if mv:
                 parola = mv.group(1)
                 base = next((k for k in sorted(VERBI, key=len, reverse=True) if parola.startswith(k)), None)
+                if base is None:   # verbo riconosciuto ma senza servizio (es. "disattiva" fuori dall'allarme): non so farlo
+                    return None
                 verbo = VERBI[base]
                 verbo_prec = verbo
                 resto = _togli(seg, mv)
