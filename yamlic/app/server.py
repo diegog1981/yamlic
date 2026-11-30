@@ -29,6 +29,24 @@ LLM = (LLM_URL or "http://127.0.0.1:8080") + "/v1/chat/completions"
 HAS_LOCAL = bool(LLM_URL) or LOCAL_MODEL
 RELAYS = lst("smistatori", ["wss://llm.narriq.app/ws"])
 USA_RETE = flag("usa_rete", True)
+CONSENSO_FILE = os.environ.get("YAMLIC_CONSENSO", "/data/consenso_rete.json")
+
+
+def consenso():
+    """'rete' o 'locale' se l'utente ha scelto; None se non ha ancora scelto. Con modo = rete nelle opzioni la scelta e gia fatta."""
+    if OPT.get("modo", "auto") == "rete":
+        return "rete"
+    if OPT.get("modo", "auto") == "locale":
+        return "locale"
+    try:
+        return json.load(open(CONSENSO_FILE)).get("scelta")
+    except Exception:
+        return None
+
+
+def rete_ok():
+    """La rete si usa solo se attiva nelle opzioni E l'utente l'ha scelta sapendo cosa esce."""
+    return USA_RETE and bool(RELAYS) and consenso() == "rete"
 ICE = lst("stun", ["stun:stun.l.google.com:19302"]) if flag("diretto") else []
 IDENT = rete.Identity(os.environ.get("YAMLIC_IDENTITY", "/data/identity.json"))
 
@@ -89,9 +107,18 @@ function esc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 function copia(t){const done=()=>{$('msg').textContent='Copiato';setTimeout(()=>$('msg').textContent='',2000)};
  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(done)}
  else{const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity=0;document.body.appendChild(a);a.select();try{document.execCommand('copy');done()}catch(e){$('msg').textContent='Seleziona e copia a mano'}a.remove()}}
+function sceltaRete(loc){if($('cons'))return;const b=document.createElement('div');b.id='cons';b.className='warn';
+ b.innerHTML='<b>Prima di iniziare: dove capire le frasi?</b><p>Yamlic capisce gran parte delle frasi con regole che girano solo in casa tua. Per i pezzi che non capisce serve un modello AI:</p>'+
+ '<p><b>Rete</b>: il pezzo non capito va a un nodo della rete. Prima di partire nomi, dispositivi, persone, testi, email e numeri di telefono vengono sostituiti da codici ed è cifrato fino al nodo. <b>Non è anonimo</b>: il nodo legge il pezzo con i codici per rispondere, e lo smistatore vede il tuo indirizzo IP.</p>'+
+ '<p><b>Locale</b>: non esce niente da casa. '+(loc?'Il modello è già pronto.':'Funzionano solo le regole finché non metti "locale" nelle opzioni e riavvii (scarica circa 1 GB, servono 4 core e 4 GB di RAM liberi).')+'</p>'+
+ '<div class=row><button id=c_r>Uso la rete</button><button id=c_l class=s>Solo in casa</button></div><p class=mu>Puoi cambiare idea dalle opzioni dell\'app.</p>';
+ document.querySelector('main')?document.querySelector('main').prepend(b):document.body.prepend(b);
+ const s=async x=>{await fetch('api/consenso',{method:'POST',body:JSON.stringify({scelta:x})});b.remove();reteInfo()};$('c_r').onclick=()=>s('rete');$('c_l').onclick=()=>s('locale')}
 async function reteInfo(){try{const j=await (await fetch('api/rete')).json();$('ver').textContent='v'+j.versione;
+ if(!j.consenso)sceltaRete(j.locale);
  const el=$('rete');let d='var(--mu)',t='';
- if(!j.usa_rete&&!j.locale){t='rete spenta'}
+ if(!j.consenso){t='scegli rete o locale'}
+ else if(!j.usa_rete&&!j.locale){t='rete spenta: solo regole'}
  else if(j.locale&&!j.usa_rete){d='var(--ok)';t='modello locale'}
  else if(j.nodi>0){d='var(--ok)';t='<b>'+j.nodi+'</b> '+(j.nodi==1?'nodo attivo':'nodi attivi')+(j.tps?' &middot; fino a <b>'+j.tps+'</b> token/s':'')}
  else if(j.smistatore_ok){d='var(--wa)';t='nessun nodo attivo'}
@@ -275,7 +302,7 @@ def text_of(res):
     return res["choices"][0]["message"]["content"]
 
 
-VERSIONE = "0.4.93"
+VERSIONE = "0.4.94"
 _RETE = {"t": 0, "v": None}
 
 
@@ -284,7 +311,7 @@ def rete_info():
     if _RETE["v"] and time.time() - _RETE["t"] < 10:
         return _RETE["v"]
     nodi, tps, ok = 0, 0, 0
-    if USA_RETE and OPT.get("modo", "auto") != "locale":
+    if rete_ok():
         for u in RELAYS:
             h = u.replace("wss://", "https://").replace("ws://", "http://").rsplit("/ws", 1)[0] + "/health"
             try:
@@ -295,9 +322,9 @@ def rete_info():
                 tps = max([tps] + [x.get("tps") or 0 for x in d.get("lista", [])])
             except Exception:
                 pass
-    v = {"versione": VERSIONE, "usa_rete": USA_RETE, "locale": HAS_LOCAL, "nodi": nodi, "tps": tps or None,
+    v = {"versione": VERSIONE, "usa_rete": rete_ok(), "consenso": consenso(), "locale": HAS_LOCAL, "nodi": nodi, "tps": tps or None,
          "smistatore_ok": ok > 0, "allow_create": flag("allow_create")}
-    _RETE.update(t=time.time(), v=v)
+    _RETE.update(t=time.time() if v["consenso"] else 0, v=v)
     return v
 
 
@@ -416,7 +443,7 @@ def _genera_uno(prompt, scelte=None, persona="", salta=False, stati=None, micro_
     t0 = time.time()
     via, res, y, anon, err = "locale", None, "", None, ""
     modo = OPT.get("modo", "auto")
-    use_net = USA_RETE and RELAYS and modo != "locale"
+    use_net = rete_ok() and modo != "locale"
     if HAS_LOCAL and modo != "rete":
         try:
             lista = "\n".join("- %s (%s)" % (e, n) for e, n in ents)
@@ -509,7 +536,10 @@ def _genera_uno(prompt, scelte=None, persona="", salta=False, stati=None, micro_
 
     grezzo = y
     y, tolte, avvisi = correggi(y)
-    errori = verifica.controlla(intera, y, states) + (extra(y) if extra else [])
+    def _nomi(z):   # controllo nostro: l'AI non puo scegliere dispositivi che la frase non nomina
+        return ["%s non c'entra con la frase: usa solo i dispositivi nominati" % e for e in verifica.non_giustificati(intera, z, states)]
+
+    errori = verifica.controlla(intera, y, states) + (extra(y) if extra else []) + _nomi(y)
     giri = 0
     # domanda e risposta: rimando al modello gli errori precisi (massimo 2 correzioni, tengo la migliore)
     testo_prec = text_of(res)
@@ -531,7 +561,7 @@ def _genera_uno(prompt, scelte=None, persona="", salta=False, stati=None, micro_
             if anon:
                 y2 = anon.restore(y2)
             y2, tolte2, avvisi2 = correggi(y2)
-            err2 = verifica.controlla(intera, y2, states) + (extra(y2) if extra else [])
+            err2 = verifica.controlla(intera, y2, states) + (extra(y2) if extra else []) + _nomi(y2)
         except Exception:
             break
         if len(err2) < len(errori):
@@ -760,7 +790,7 @@ def modifica(d):
                 y, via = core.extract_yaml(text_of(res)), "locale"
             except Exception:
                 res = None
-        if res is None and USA_RETE and RELAYS and OPT.get("modo", "auto") != "locale":
+        if res is None and rete_ok():
             anon = core.Anon(ents, istr, list(nomi.values()))
             u = "Entita disponibili:\n%s\n\nAutomazione attuale:\n```yaml\n%s\n```\n\nModifica richiesta: %s" % (anon.entity_lines(), anon.forward_yaml(y0), anon.prompt)
             if anon.leaks(u):
@@ -908,6 +938,16 @@ class H(BaseHTTPRequestHandler):
                 self._send(200, {"risultati": out})
             elif self.path.endswith("/api/modifica"):
                 self._send(200, modifica(data))
+            elif self.path.endswith("/api/consenso"):
+                sc = data.get("scelta")
+                if sc not in ("rete", "locale"):
+                    code, res = 400, {"error": "scelta non valida"}
+                else:
+                    with open(CONSENSO_FILE, "w") as f:
+                        json.dump({"scelta": sc, "t": int(time.time())}, f)
+                    _RETE.update(t=0)
+                    code, res = 200, {"ok": True, "scelta": sc}
+                self._send(code, res)
             elif self.path.endswith("/api/segnala"):
                 code, res = segnala(data)
                 self._send(code, res)

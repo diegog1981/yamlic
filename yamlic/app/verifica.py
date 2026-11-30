@@ -290,3 +290,59 @@ def controlla(prompt, y, states):
         if re.search(rx, p) and not re.search(ok, tc):
             err.append("nella richiesta c'e %s (\"%s\") ma l'automazione lo ignora" % (cosa, re.search(rx, p).group(0)))
     return list(dict.fromkeys(err))
+
+
+# ---------- controllo nostro sui dispositivi scelti dall'AI ----------
+_VUOTE_N = set("""il lo la i gli le l un una uno di del dello della dei degli delle dell in nel nella nei e ed a al alla con per su sul da dal
+smart sonoff tuya zigbee shelly wifi plug relay switch light luce luci lampada lampade 1 2 3 4 ch l1 l2 x""".split())
+_CLASSI = {"light": r"luc[ei]|lampad\w*|faretti|illuminazione|striscia|led", "switch": r"luc[ei]|lampad\w*|faretti|presa|prese|interruttor\w*",
+           "cover": r"tend\w*|tapparell\w*|serrand\w*|persian\w*", "fan": r"ventil\w*|ventola", "media_player": r"\btv\b|tele\w*|musica|cass\w*|speaker",
+           "climate": r"termostat\w*|clima\w*|riscald\w*|condizion\w*|stufa", "lock": r"serratur\w*|porta"}
+
+
+def _parole_n(t):
+    return [w for w in re.findall(r"[a-z0-9]+", micro._n(t or "")) if w not in _VUOTE_N and not re.fullmatch(r"[0-9a-f]{6,}", w)]
+
+
+def _c(w, testo):
+    r_ = w[:-1] if len(w) > 4 else w
+    return re.search(r"\b%s" % re.escape(r_), testo) is not None
+
+
+def non_giustificati(prompt, y, states):
+    """Dispositivi comandati che la frase non nomina: ne' col nome, ne' con l'id, ne' con stanza + tipo (es. "luci del salotto")."""
+    try:
+        docs = [d for d in yaml.safe_load_all(y) if isinstance(d, dict)]
+    except Exception:
+        return []
+    p = " ".join(micro._n(prompt).split())
+    known = {s["entity_id"]: s for s in states}
+    stanze_dette = [s_ for s_ in micro.STANZE if re.search(r"\b%s\b" % re.escape(s_), p)]
+    fuori = []
+    for d in docs:
+        for a in _passi(d.get("actions")):
+            srv = a.get("action")
+            if not isinstance(srv, str) or "." not in srv:
+                continue
+            for e in _lista(a.get("entity_id")) + _lista((a.get("target") or {}).get("entity_id")):
+                if not isinstance(e, str) or e.split(".")[0] not in _CLASSI or e in fuori:
+                    continue
+                at = (known.get(e) or {}).get("attributes") or {}
+                nome = at.get("friendly_name") or ""
+                nw, iw = _parole_n(nome), _parole_n(e.split(".", 1)[1].replace("_", " "))
+                so = _parole_n(" ".join(str(at.get(k) or "") for k in ("_soprannome", "_funzione")))
+                if nw and all(_c(w, p) for w in nw):
+                    continue
+                if iw and all(_c(w, p) for w in iw):
+                    continue
+                if so and any(_c(w, p) for w in so):
+                    continue
+                stanza_e = micro._n(at.get("_area") or at.get("_stanza_utente") or "") + " " + micro._n(nome)
+                nel_nome = [s_ for s_ in micro.STANZE if re.search(r"\b%s\b" % re.escape(s_), micro._n(nome))]
+                if re.search(_CLASSI[e.split(".")[0]], p) and any(re.search(r"\b%s\b" % re.escape(s_), stanza_e) for s_ in stanze_dette) \
+                        and all(s_ in stanze_dette for s_ in nel_nome):
+                    continue
+                if re.search(r"\btutt[ei]\b.*\b(%s)" % _CLASSI[e.split(".")[0]], p) and not stanze_dette:
+                    continue
+                fuori.append(e)
+    return fuori

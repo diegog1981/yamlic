@@ -60,6 +60,7 @@ TOK = re.compile(r"[A-Za-zÀ-ÿ0-9]+")
 SAFE = set("update home assist satellite assistant voice status ring display screen sun zone mode night enabled reset restart identify mute sound debug kiosk".split())
 STOPIT = set("del dello della dei degli delle con per una uno che non tra fra sul sullo sulla sui nel nello nella nei alle alla allo agli dal dallo dalla dai dalle sua suo suoi sue tutte tutti tutto solo anche come quando dopo prima sono stato".split())
 SYSWORDS = {w.lower() for w in re.findall(r"[A-Za-zÀ-ÿ0-9]+", SYSTEM)} | SAFE | STOPIT
+_PRIVATI = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+|https?://\S+|www\.\S+|\+?\d[\d .-]{7,}\d")
 QUOTED = re.compile(r'"([^"\n]{1,200})"|«([^»\n]{1,200})»')
 
 def _dom(eid):
@@ -95,6 +96,9 @@ class Anon:
         for t in TOK.findall(prompt):
             if t.lower() in pool:
                 self._add_tok(t)
+        # nomi propri scritti con la maiuscola (non a inizio frase): escono come codici
+        for m in re.finditer(r"(?<![.!?]\s)(?<!^)\b([A-ZÀ-Ý][a-zà-ÿ]{2,})\b", prompt.strip()):
+            self._add_tok(m.group(1))
         self.prompt = self._text(prompt)
 
     def _add_tok(self, t):
@@ -112,6 +116,7 @@ class Anon:
         def q(m):
             self.texts.append(m.group(1) or m.group(2))
             return "$T%d" % len(self.texts)
+        prompt = _PRIVATI.sub(lambda m: q(type("M", (), {"group": lambda self, i: m.group(0) if i == 1 else None})()), prompt)   # email, telefoni, indirizzi web
         return self._sub(QUOTED.sub(q, prompt))
 
     def entity_lines(self):

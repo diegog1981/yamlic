@@ -23,7 +23,9 @@ Non salva nulla da solo (opzione `allow_create` spenta).
 4. Apri "La tua casa" e rispondi alle domande; nelle opzioni imposta la tua persona (`io_person`).
 
 ## Rete o tutto in casa
-- **Di base (`auto`)**: non scarica nessun modello. I pezzi che le regole non capiscono vanno a un nodo della rete. Prima di partire nomi, entità e testi conosciuti vengono sostituiti da codici: è **pseudonimizzazione, non anonimizzazione**, e non garantisce di togliere ogni dato personale. Il contenuto è cifrato fino al nodo, ma il nodo lo decifra per rispondere e chi lo gestisce potrebbe registrarlo. Dalla 0.4.93 ogni richiesta usa un'identità crittografica nuova, quindi le richieste non sono collegabili tra loro dall'identità (lo smistatore vede comunque l'indirizzo IP, come ogni server).
+Al primo avvio Yamlic ti chiede se usare la rete o restare solo in casa: **finché non scegli, non esce niente** (dalla 0.4.94).
+
+- **Di base (`auto`)**: non scarica nessun modello. I pezzi che le regole non capiscono vanno a un nodo della rete. Prima di partire nomi, entità, persone, nomi con la maiuscola, testi tra virgolette, email, numeri di telefono e indirizzi web vengono sostituiti da codici: è **pseudonimizzazione, non anonimizzazione**, e non garantisce di togliere ogni dato personale. Il contenuto è cifrato fino al nodo, ma il nodo lo decifra per rispondere e chi lo gestisce potrebbe registrarlo. Dalla 0.4.93 ogni richiesta usa un'identità crittografica nuova, quindi le richieste non sono collegabili tra loro dall'identità (lo smistatore vede comunque l'indirizzo IP, come ogni server).
 - **Tutto in casa (`locale`)**: metti "Dove far girare il modello" su `locale` e riavvia. Al primo avvio scarica il modello (circa 1 GB); poi la generazione resta in casa e Yamlic non contatta la rete (dalla 0.4.92). Servono almeno 4 core e 4 GB di RAM liberi; è più lento della rete. Per zero contatti anche all'avvio, spegni pure `usa_rete`.
 - **Tuo server del modello**: imposta `llm_url` (e `llm_key`) per usare un tuo server llama.cpp.
 
