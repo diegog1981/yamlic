@@ -53,7 +53,7 @@ IDENT = rete.Identity(os.environ.get("YAMLIC_IDENTITY", "/data/identity.json"))
 SYSTEM = core.SYSTEM
 
 PAGE = r"""<!doctype html><html lang=it><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>Yamlic</title>
+<title>Yamlic</title><link rel=icon href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2228%22%20fill%3D%22%23fff%22/%3E%3Cline%20x1%3D%2296%22%20y1%3D%2222%22%20x2%3D%2240%22%20y2%3D%22106%22%20stroke%3D%22%23000%22%20stroke-width%3D%2217%22/%3E%3Cpolygon%20points%3D%2226.1%2C28.1%2054.7%2C56.0%2064.3%2C41.6%2037.9%2C15.9%22%20fill%3D%22%23000%22/%3E%3C/svg%3E">
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--tx:#1d1d1f;--mu:#6b6f76;--ac:#2563eb;--ok:#16a34a;--wa:#b45309;--er:#dc2626;--bd:#e3e5e8;--code:#f0f2f5}
 @media(prefers-color-scheme:dark){:root:not([data-tema]){--bg:#161719;--card:#222326;--tx:#ececee;--mu:#9a9ea6;--ac:#6ea0ff;--ok:#4ade80;--wa:#fbbf24;--er:#f87171;--bd:#34363a;--code:#1a1b1e}}
@@ -92,7 +92,7 @@ details{margin-top:.8em}summary{cursor:pointer;color:var(--ac);font-weight:600;f
 footer{margin-top:1.5em}
 </style>
 <main>
-<header><h1>Yamlic<small id=ver></small></h1><span class=pill id=rete><span class=dot></span>rete...</span><button id=tm class=ic type=button title="Tema chiaro/scuro">&#9680;</button></header>
+<header><h1><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2228%22%20fill%3D%22%23fff%22/%3E%3Cline%20x1%3D%2296%22%20y1%3D%2222%22%20x2%3D%2240%22%20y2%3D%22106%22%20stroke%3D%22%23000%22%20stroke-width%3D%2217%22/%3E%3Cpolygon%20points%3D%2226.1%2C28.1%2054.7%2C56.0%2064.3%2C41.6%2037.9%2C15.9%22%20fill%3D%22%23000%22/%3E%3C/svg%3E" alt="" style="width:1.1em;height:1.1em;vertical-align:-.15em;margin-right:.35em;border-radius:22%;border:1px solid var(--bd)">Yamlic<small id=ver></small></h1><span class=pill id=rete><span class=dot></span>rete...</span><button id=tm class=ic type=button title="Tema chiaro/scuro">&#9680;</button></header>
 <nav class=tabs><button id=t1 class=on type=button>Crea</button><button id=cb type=button>La tua casa</button></nav>
 <section id=crea>
 <div class=card>
@@ -325,7 +325,7 @@ def text_of(res):
     return res["choices"][0]["message"]["content"]
 
 
-VERSIONE = "0.4.100"
+VERSIONE = "0.4.101"
 _RETE = {"t": 0, "v": None}
 
 
