@@ -733,7 +733,8 @@ def _generate(prompt, scelte, persona, salta, stati, risposte, salta_micro):
                 try:
                     r2 = _genera_uno(prompt, scelte, persona, salta, stati)
                 except Exception as ex:
-                    print("AI intera: %s" % str(ex)[:120], flush=True)
+                    import traceback
+                    print("AI intera: %s | %s" % (str(ex)[:120], " <- ".join("%s:%d" % (f.name, f.lineno) for f in reversed(traceback.extract_tb(ex.__traceback__)[-4:]))), flush=True)
                     r2 = None
                 if r2 and r2.get("yaml") and not r2.get("error") and not r2.get("domanda") and (r2.get("controllo") or {}).get("ok", True) \
                         and not any(("inesisten" in str(p_) or "non esist" in str(p_)) for p_ in (r2.get("problems") or [])):
