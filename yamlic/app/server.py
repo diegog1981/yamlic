@@ -82,6 +82,7 @@ header h1{flex:1}.ic{background:none;color:var(--mu);padding:.3em .5em;font-size
 .tabs{display:flex;gap:.3em;margin:1em 0 0;border-bottom:1px solid var(--bd)}.tabs button{background:none;color:var(--mu);border-radius:0;padding:.6em 1em;border-bottom:2px solid transparent;font-weight:600}
 .tabs button.on{color:var(--tx);border-bottom-color:var(--ac)}
 .big{width:100%;padding:.8em;font-size:1.05em;margin-top:.7em}
+.lista button{display:block;width:100%;text-align:left;background:none;color:var(--tx);font-weight:400;border-radius:0;padding:.6em .2em;border-bottom:1px solid var(--bd)}.lista button:last-child{border-bottom:0}
 .scroll{display:flex;gap:.5em;overflow-x:auto;flex-wrap:nowrap;padding:.2em 0 .4em;margin-top:.6em;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
 .scroll button{flex:0 0 auto;white-space:nowrap;font-size:.88em;padding:.45em .8em;border-radius:99px}
 .sum{background:var(--code);border-radius:12px;padding:.8em 1em;margin-top:.2em;line-height:1.55}.sum .h{font-size:.78em;text-transform:uppercase;letter-spacing:.06em;color:var(--mu);margin-top:.5em}.sum .h:first-child{margin-top:0}.sum .v{padding-left:.2em}
@@ -97,7 +98,7 @@ footer{margin-top:1.5em}
 <div class=card>
 <textarea id=p rows=3 placeholder="Scrivi cosa vuoi, come lo diresti a voce"></textarea>
 <button id=b class=big>Crea automazione</button><div id=s class=mu style="margin-top:.4em"></div>
-<div class=scroll id=es></div>
+<details id=esd><summary>Vedi esempi</summary><div id=es class=lista></div></details>
 </div>
 <div id=q class="card q hide"></div>
 <div id=r class="card hide">
@@ -240,8 +241,8 @@ $('t1').onclick=()=>{$('t1').classList.add('on');$('cb').classList.remove('on');
 $('cb').onclick=async()=>{const h=$('hm');$('cb').classList.add('on');$('t1').classList.remove('on');$('crea').classList.add('hide');h.classList.remove('hide');h.textContent='Leggo la casa...';const r=await casaApi();if(!r.error)J=r;MODO='riepilogo';SALTATE=new Set();STORIA=[];disegna(r.error)};
 $('p').addEventListener('keydown',e=>{if(e.key=='Enter'&&(e.ctrlKey||e.metaKey))gen()});
 const ESEMPI=["Al tramonto accendi le luci del salotto","Quando esco di casa spegni tutte le luci","Alle 7 dal lunedì al venerdì alza le tapparelle","Se la porta resta aperta per 5 minuti mandami una notifica","Quando non c'è nessuno in casa spegni la TV","Alle 23 se piove avvisami"];
-$('es').innerHTML=ESEMPI.map((e,i)=>'<button type=button class=s data-i='+i+'>'+esc(e)+'</button>').join('');
-$('es').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('p').value=ESEMPI[+b.dataset.i];$('p').focus()});
+$('es').innerHTML=ESEMPI.map((e,i)=>'<button type=button data-i='+i+'>'+esc(e)+'</button>').join('');
+$('es').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('p').value=ESEMPI[+b.dataset.i];$('esd').open=false;$('p').focus()});
 reteInfo();setInterval(reteInfo,30000);
 </script></html>"""
 
@@ -324,7 +325,7 @@ def text_of(res):
     return res["choices"][0]["message"]["content"]
 
 
-VERSIONE = "0.4.97"
+VERSIONE = "0.4.98"
 _RETE = {"t": 0, "v": None}
 
 
