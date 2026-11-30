@@ -1541,6 +1541,7 @@ _ESEMPI = {"evento": "\"la luce del corridoio resta accesa per 10 minuti\", \"il
 def pezzo_ai(casa, tipo, testo, avv):
     """Evento o condizione non capiti dalle regole: li chiedo all'AI da soli; se non regge, chiedo all'utente solo questo pezzo."""
     testo = " ".join(testo.split()).strip(" ,")
+    testo = re.sub(r"(?:\s+|,\s*)(?:e|ed|poi|e poi)$", "", testo).strip(" ,")  # "suona il campanello e" -> "suona il campanello"
     if not testo:
         return None
     out = casa.chiedi_pezzo(tipo, testo.replace("e'", "è")) if getattr(casa, "chiedi_pezzo", None) else None
