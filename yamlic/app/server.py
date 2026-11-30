@@ -260,6 +260,13 @@ RETE_LOCK = threading.Lock()
 DEBUG = threading.local()
 SENZA_GIRI = threading.local()   # le micro-frasi non fanno giri di correzione
 MAX_GIRI = 2
+def _segn(an, prompt, y, problems, states):
+    """Segnalazione: tutto con codici, poi l'ultima ripulitura (id, notify, nomi, testi delle notifiche)."""
+    an.texts.extend(t for t in core.testi_yaml(y) if t not in an.texts and t != prompt)
+    f = lambda t: core.ripulisci_uscita(an.forward_yaml(t), states, servizi_notify())
+    return {"prompt": core.ripulisci_uscita(an.prompt, states, servizi_notify()), "yaml": f(y), "problems": [f(p) for p in problems]}
+
+
 _NOTIFY = {"t": 0, "d": []}
 
 
@@ -325,7 +332,7 @@ def text_of(res):
     return res["choices"][0]["message"]["content"]
 
 
-VERSIONE = "0.4.101"
+VERSIONE = "0.4.102"
 _RETE = {"t": 0, "v": None}
 
 
@@ -408,7 +415,7 @@ def _micro(prompt, stati, risposte=None, persona="", domande=False):
         return None
     if not r:
         if re.search(r"\bpiov", prompt.lower()):
-            print("micro: nessun risultato per %r | meteo=%s" % (prompt[:60], [(x["entity_id"], x.get("state")) for x in states if x["entity_id"].startswith("weather.")]), flush=True)
+            print("micro: nessun risultato (%d caratteri)" % len(prompt), flush=True)   # niente testo dell'utente nel log
         return None
     if "domanda" in r:
         d = r["domanda"]
@@ -428,7 +435,7 @@ def _micro(prompt, stati, risposte=None, persona="", domande=False):
         problems = core.validate(y, known, prompt, remote=False) + r["avvisi"] + imp + core.domini_mancanti(states, prompt)
     try:
         an = core.Anon(core.select_entities(states, prompt, io)[0], prompt, [(s_.get("attributes") or {}).get("friendly_name", "") for s_ in states])
-        segn = {"prompt": an.prompt, "yaml": an.forward_yaml(y), "problems": [an.forward_yaml(x) for x in problems]}
+        segn = _segn(an, prompt, y, problems, states)
     except Exception:
         segn = None
     via = "regole locali" + (" + " + ", ".join(sorted(set(vie))) if vie else "")
@@ -481,7 +488,7 @@ def _genera_uno(prompt, scelte=None, persona="", salta=False, stati=None, micro_
             err, res = str(ex)[:80], None
     if res is None and use_net:
         anon = core.Anon(ents, prompt, [(s.get("attributes") or {}).get("friendly_name", "") for s in states])
-        out = anon.outgoing()
+        out = core.ripulisci_uscita(anon.outgoing(), states, servizi_notify())
         if anon.leaks(out):
             return {"error": "controllo privacy fallito, non invio nulla alla rete", "problems": anon.leaks(out)}
         sm = SYSTEM + ((" L'utente che scrive e %s." % anon.alias[io]) if io in anon.alias else "")
@@ -607,7 +614,7 @@ def _genera_uno(prompt, scelte=None, persona="", salta=False, stati=None, micro_
     usage = res.get("usage", {})
     try:
         an = anon or core.Anon(ents, prompt, [(s.get("attributes") or {}).get("friendly_name", "") for s in states])
-        segn = {"prompt": an.prompt, "yaml": an.forward_yaml(y), "problems": [an.forward_yaml(p) for p in problems]}
+        segn = _segn(an, prompt, y, problems, states)
     except Exception:
         segn = None
     problems += ["controllo finale: %s" % e for e in errori]
@@ -815,9 +822,11 @@ def modifica(d):
                 res = None
         if res is None and rete_ok():
             anon = core.Anon(ents, istr, list(nomi.values()))
+            anon.texts.extend(t for t in core.testi_yaml(y0) if t not in anon.texts)   # testi delle notifiche: escono come $T
             u = "Entita disponibili:\n%s\n\nAutomazione attuale:\n```yaml\n%s\n```\n\nModifica richiesta: %s" % (anon.entity_lines(), anon.forward_yaml(y0), anon.prompt)
-            if anon.leaks(u):
-                return {"error": "controllo privacy fallito, non invio nulla alla rete", "problems": anon.leaks(u)}
+            u2 = core.ripulisci_uscita(u, states, servizi_notify())
+            if anon.leaks(u) or u2 != u:   # qualcosa non aveva il suo codice: non mando
+                return {"error": "controllo privacy: nell'automazione ci sono nomi che non so sostituire, la modifica via rete non parte", "problems": anon.leaks(u)}
             payload = {"messages": [{"role": "system", "content": core.SYSTEM_MOD}, {"role": "user", "content": u}], "temperature": 0.2, "max_tokens": 600}
 
             def accept(rr):

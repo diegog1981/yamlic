@@ -290,7 +290,7 @@ ALL_LIGHTS = re.compile(r"\btutt\w*\s+(?:le\s+|i\s+|gli\s+)?(?:luc\w*|lamp\w*|fa
 STOP = set("quando spegni accendi accendere spegnere chiudi apri alle della delle dello degli sempre ogni dopo prima".split())
 
 def descrivi_per_ai(s, nome):
-    """Riassunto della casa per l'AI: "Ingresso bagno / luce del bagno [bagno]". Esce dalla casa solo anonimizzato."""
+    """Riassunto della casa per l'AI: "Ingresso bagno / luce del bagno [bagno]". Esce dalla casa solo pseudonimizzato (codici al posto dei nomi)."""
     a = (s or {}).get("attributes") or {}
     out = nome or ""
     if a.get("_soprannome") and a["_soprannome"].lower() not in out.lower():
@@ -1561,7 +1561,7 @@ def ripara(y, states, prompt, notify_ok=()):
             if bool(chiude) != bool(apre):   # direzione chiara dalla frase: non indovino altrimenti
                 a["action"] = "valve." + ("close_valve" if chiude else "open_valve"); mod[0] = True
                 return a
-        # notify con alias anonimo o servizio che non esiste in casa
+        # notify con codice o servizio che non esiste in casa
         if dom == "notify" and noti and s not in noti:
             nuovo = mobili[0] if len(mobili) == 1 and re.search(r"telefon|cellular|smartphone|avvisami|notific", lp) else ("notify.notify" if "notify.notify" in noti else (mobili or noti)[0])
             avv.append("servizio di notifica %s non esiste in casa: messo %s, controlla" % (s, nuovo))
@@ -1970,7 +1970,7 @@ def pertinente(e, testo, states):
 
 
 def pezzo_errori(tipo, y, testo, states):
-    """Errori precisi da rimandare all'AI (solo entity_id, mai nomi: escono anonimizzati)."""
+    """Errori precisi da rimandare all'AI (solo entity_id, mai nomi: escono pseudonimizzati)."""
     parti = _parti(y, tipo)
     if parti is None:
         return ["lo YAML non e leggibile"]
@@ -2067,3 +2067,39 @@ def confronta(y_regole, y_ai):
         if x != y:
             diff.append("%s: regole %s / AI %s" % (nome, sorted(x - y), sorted(y - x)))
     return ("dispositivi" if senza(a) == senza(b) else "struttura"), diff
+
+
+# ---------- ultima ripulitura di tutto cio che esce da casa (rete, modifiche, segnalazioni) ----------
+_LIBERI_NOTIFY = {"notify.notify", "notify.persistent_notification"}
+
+
+def ripulisci_uscita(testo, states, notify=()):
+    """Sostituisce cio che e rimasto in chiaro: entity_id reali, servizi notify personali, parole distintive dei nomi
+    (persone, zone, dispositivi) che non fanno parte del vocabolario delle automazioni. Rete di sicurezza: dopo Anon."""
+    if not testo:
+        return testo
+    mappa = {}
+    ids = sorted({s["entity_id"] for s in states} | {n for n in notify if n not in _LIBERI_NOTIFY}, key=len, reverse=True)
+    for eid in ids:
+        if re.search(r"(?<![\w.])%s(?![\w])" % re.escape(eid), testo):
+            dom = eid.split(".", 1)[0]
+            if dom in ("zone",) and eid == "zone.home":
+                continue
+            nuovo = mappa.setdefault(eid, "%s.x%d" % (dom, len(mappa) + 1))
+            testo = re.sub(r"(?<![\w.])%s(?![\w])" % re.escape(eid), nuovo, testo)
+    voc = _vocabolario()
+    parole = set()
+    for s in states:
+        nm = (s.get("attributes") or {}).get("friendly_name") or ""
+        for w in TOK.findall(nm):
+            if len(w) >= 3 and not w.isdigit() and _norm_w(w) not in voc and w.lower() not in GENERIC:
+                parole.add(w)
+    for i, w in enumerate(sorted(parole, key=len, reverse=True), 1):
+        testo = re.sub(r"(?<![\w$])%s(?![\w])" % re.escape(w), "_B%d" % i, testo, flags=re.I)
+    return testo
+
+
+def testi_yaml(y):
+    """Testi liberi dentro un YAML (message, title, data.message...): vanno trattati come testi dell'utente."""
+    return [m.group(2).strip().strip("\"'") for m in re.finditer(r"^\s*(message|title|name|alias|description):\s*(.+)$", y or "", re.M)
+            if m.group(2).strip().strip("\"'")]

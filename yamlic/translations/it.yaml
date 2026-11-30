@@ -4,13 +4,13 @@ configuration:
     description: "auto = usa il tuo modello se c'è, altrimenti la rete. locale = solo il tuo modello, tutto resta in casa (scarica il modello, circa 1 GB). rete = solo la rete di nodi."
   usa_rete:
     name: Usa la rete di nodi
-    description: "Se il tuo server è lento, la risposta viene chiesta a un nodo della rete. Prima di uscire da casa nomi, entità e testi vengono sostituiti da codici e rimessi a posto al ritorno: il nodo non vede la tua casa."
+    description: "Se il tuo server è lento, la risposta viene chiesta a un nodo della rete. Si usa solo dopo che l'hai scelta al primo avvio. Prima di uscire da casa nomi, entità, testi e parole personali vengono sostituiti da codici e rimessi a posto al ritorno. È pseudonimizzazione, non anonimato: il nodo legge il pezzo con i codici."
   smistatori:
     name: Indirizzi degli smistatori
     description: "Server che mettono in contatto te con i nodi. Di norma lascia quello predefinito. Puoi aggiungerne altri."
   nodo:
     name: Metti a disposizione il tuo server (nodo)
-    description: "Spento di default. Se lo accendi, il tuo server risponde alle richieste di altri utenti con il modello locale. Serve un processore abbastanza potente. Vedono solo codici, mai la casa di chi chiede."
+    description: "Spento di default. Se lo accendi, il tuo server risponde alle richieste di altri utenti con il modello locale. Serve un processore abbastanza potente. Ricevi le richieste degli altri con i codici al posto dei nomi: non salvarle."
   smistatore:
     name: Fai da smistatore
     description: "Solo per chi ha un server raggiungibile da internet (per esempio una VPS). Spento di default."

@@ -4,13 +4,13 @@ configuration:
     description: "auto = use your own model if available, otherwise the network. locale = your own model only, everything stays at home (downloads the model, about 1 GB). rete = network only."
   usa_rete:
     name: Use the node network
-    description: "If your server is slow, the answer is requested from a network node. Names, entities and texts are replaced by codes before leaving your home and restored on return."
+    description: "If your server is slow, the answer is requested from a network node. Used only after you choose it at first start. Names, entities, texts and personal words are replaced by codes before leaving your home and restored on return. This is pseudonymisation, not anonymity: the node reads the piece with the codes."
   smistatori:
     name: Relay addresses
     description: "Servers that connect you with nodes. Leave the default unless you know better."
   nodo:
     name: Share your server (node)
-    description: "Off by default. If on, your server answers other users' requests with the local model. They only see codes, never your home."
+    description: "Off by default. If on, your server answers other users' requests with the local model. You receive other users' requests with codes instead of names: do not store them."
   smistatore:
     name: Act as a relay
     description: "Only for those with a server reachable from the internet (for example a VPS). Off by default."

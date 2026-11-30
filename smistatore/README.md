@@ -2,7 +2,7 @@
 
 Ogni installazione di Yamlic e uguale: la stessa app puo fare da cliente, nodo e smistatore. La tua VPS e un nodo come gli altri, con in piu il ruolo smistatore perche ha una porta raggiungibile. Gli smistatori si possono moltiplicare: chi ha una VPS accende il ruolo e lo aggiunge alla lista `smistatori`.
 
-Lo smistatore non legge le richieste (sono cifrate dal cliente verso il nodo) e non registra niente.
+Lo smistatore non legge le richieste (sono cifrate dal cliente verso il nodo) e non le salva. Su disco scrive solo le segnalazioni che gli utenti inviano di loro scelta (senza indirizzo IP) e la reputazione dei nodi.
 
 ## Installazione senza Docker (nessun rischio per quello che gira gia)
 ```bash
@@ -59,6 +59,6 @@ Dopo la pubblicazione dell'immagine: `docker run -d --restart=always --network h
 
 ## Sicurezza in breve
 - Identita = chiave Ed25519 locale; contenuto cifrato end to end (X25519 + ChaCha20-Poly1305).
-- Il cliente invia solo alias (`light.e1`, `@A1`): nomi, id e testi restano in casa.
+- Il cliente invia codici (`light.e1`, `_A1`, `$T1`) al posto di nomi, id, testi e parole personali. È pseudonimizzazione: il nodo legge il pezzo con i codici, quindi chi gestisce un nodo non deve salvare le richieste.
 - Le risposte della rete passano dal validatore severo; azioni su serrature e allarmi bloccate se non richieste.
 - Il nodo accetta solo richieste di chat piccole (max 600 token) e non esegue mai codice ricevuto.
