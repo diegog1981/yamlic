@@ -41,6 +41,9 @@ configuration:
   io_person:
     name: Your person entity (optional)
     description: "Pick your person entity, for example person.john, so that \"when I leave\" refers to you."
+  porta_diretta:
+    name: Direct access without login (not recommended)
+    description: "Leave off: Yamlic opens from the sidebar behind the Home Assistant login. If you turn it on you must also open port 8099 in the Network section, and anyone on your local network can see the page without a password."
 network:
-  8099/tcp: Yamlic page
+  8099/tcp: Direct access without login (also needs porta_diretta on)
   8100/tcp: Relay port (only if you enable the relay role)

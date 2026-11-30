@@ -19,20 +19,25 @@ Non salva nulla da solo (opzione `allow_create` spenta).
 
 1. Clicca il pulsante qui sopra (oppure Impostazioni > App/Add-on > Store > menu in alto a destra > Repository e incolla `https://github.com/diegog1981/yamlic`).
 2. Installa "Yamlic" e avvialo.
-3. Apri `http://<ip-di-home-assistant>:8099`.
+3. Aprilo dalla barra laterale di Home Assistant (passa dal login di HA).
 4. Apri "La tua casa" e rispondi alle domande; nelle opzioni imposta la tua persona (`io_person`).
 
 ## Rete o tutto in casa
-- **Di base (rete)**: non scarica nessun modello. I pezzi che le regole non capiscono vanno a un nodo della rete con nomi, entità e testi sostituiti da codici: il nodo non vede la tua casa. Il contenuto è cifrato dal tuo Home Assistant al nodo.
-- **Tutto in casa**: metti "Dove far girare il modello" su `locale` e riavvia. Al primo avvio scarica il modello (circa 1 GB) e da lì non esce niente. Servono almeno 4 core e 4 GB di RAM liberi; è più lento della rete.
+- **Di base (`auto`)**: non scarica nessun modello. I pezzi che le regole non capiscono vanno a un nodo della rete. Prima di partire nomi, entità e testi conosciuti vengono sostituiti da codici: è **pseudonimizzazione, non anonimizzazione**, e non garantisce di togliere ogni dato personale. Il contenuto è cifrato fino al nodo, ma il nodo lo decifra per rispondere e chi lo gestisce potrebbe registrarlo. Ogni installazione ha un'identità crittografica fissa, quindi le sue richieste sono riconoscibili come provenienti dalla stessa installazione.
+- **Tutto in casa (`locale`)**: metti "Dove far girare il modello" su `locale` e riavvia. Al primo avvio scarica il modello (circa 1 GB); poi la generazione resta in casa e Yamlic non contatta la rete (dalla 0.4.92). Servono almeno 4 core e 4 GB di RAM liberi; è più lento della rete. Per zero contatti anche all'avvio, spegni pure `usa_rete`.
 - **Tuo server del modello**: imposta `llm_url` (e `llm_key`) per usare un tuo server llama.cpp.
 
+Se ti interessano presenza in casa, allarmi e abitudini, usa `locale`.
+
 ## Nodo (facoltativo)
-Con "Metti a disposizione il tuo server" acceso, il tuo server risponde alle richieste degli altri utenti con il modello: serve solo a distribuire la potenza di calcolo. Non addestra niente, non prende dati da casa tua, vede solo codici e lavora solo quando la macchina è libera. Al primo avvio scarica il modello (circa 1 GB); servono almeno 4 core e 4 GB di RAM liberi.
+Con "Metti a disposizione il tuo server" acceso, il tuo server risponde alle richieste degli altri utenti con il modello: serve solo a distribuire la potenza di calcolo. Non addestra niente e lavora solo quando la macchina è libera. Riceve le frasi degli altri pseudonimizzate (codici al posto dei nomi conosciuti). Al primo avvio scarica il modello (circa 1 GB); servono almeno 4 core e 4 GB di RAM liberi.
 
 ## Segnalazioni e addestramento
-Quando un risultato è sbagliato puoi premere "Invia a Diego": parte solo anonimo (codici al posto dei nomi), solo se lo premi e dopo averti mostrato cosa invia.
+Quando un risultato è sbagliato puoi premere "Invia a Diego": parte solo se lo premi e dopo averti mostrato cosa invia. È pseudonimizzata, non anonima: la nota che scrivi non viene ripulita, quindi non metterci dati personali. L'indirizzo IP non viene salvato (dalla 0.4.92 del server di raccolta).
 Non c'è addestramento automatico, né sui server degli utenti: le segnalazioni vengono controllate a mano, quelle scelte diventano esempi nuovi, il modello viene riaddestrato su un server separato e poi i nodi scaricano la versione nuova.
+
+## Sicurezza della pagina
+Dalla 0.4.92 Yamlic si apre dalla barra laterale (ingress) e passa dal login di Home Assistant. L'accesso diretto sulla porta 8099, senza password, è spento: si attiva solo con l'opzione `porta_diretta` e aprendo la porta. Non esporlo mai su internet.
 
 ## Opzioni principali
 - `modo`: `auto`, `locale` (tutto in casa) o `rete`.

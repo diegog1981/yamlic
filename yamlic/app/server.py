@@ -76,7 +76,7 @@ pre{margin:.6em 0 0;padding:.9em;background:var(--code);border-radius:10px;overf
 <div class=row><button id=cp>Copia YAML</button><button id=cs class=s>Copia per segnalare</button><button id=iv class=s>Invia a Diego</button><button id=md class=s>Modifica</button><button id=sv class="s hide">Salva in Home Assistant</button><span id=msg class=mu></span></div>
 <div id=mb class="row hide"><input id=mi style="flex:1;min-width:12em;font:inherit;padding:.55em;border-radius:10px;border:1px solid var(--bd);background:var(--code);color:var(--tx)" placeholder="Cosa vuoi cambiare? (es. solo nei giorni feriali, luminosita al 40%)"><button id=mg>Applica</button></div>
 <div id=w></div>
-<div id=pv class="warn hide"><b>Cosa arriva a Diego</b> (nomi e testi sono gia sostituiti da codici, la tua casa non si riconosce):<pre id=pt></pre><textarea id=nt rows=2 placeholder="Cosa non va? (facoltativo)"></textarea><div class=row><button id=ok>Invia</button><button id=no class=s>Annulla</button><span id=pm class=mu></span></div></div>
+<div id=pv class="warn hide"><b>Cosa arriva a Diego</b> (nomi ed entita conosciuti sono sostituiti da codici, ma non e anonimo: controlla il testo qui sotto e non scrivere dati personali nella nota):<pre id=pt></pre><textarea id=nt rows=2 placeholder="Cosa non va? (facoltativo)"></textarea><div class=row><button id=ok>Invia</button><button id=no class=s>Annulla</button><span id=pm class=mu></span></div></div>
 </div>
 <p class=mu>Controlla sempre l'automazione prima di usarla. Per metterla in Home Assistant: Impostazioni, Automazioni, Crea, Modifica in YAML, incolla.</p>
 </main>
@@ -275,7 +275,7 @@ def text_of(res):
     return res["choices"][0]["message"]["content"]
 
 
-VERSIONE = "0.4.91"
+VERSIONE = "0.4.92"
 _RETE = {"t": 0, "v": None}
 
 
@@ -284,7 +284,7 @@ def rete_info():
     if _RETE["v"] and time.time() - _RETE["t"] < 10:
         return _RETE["v"]
     nodi, tps, ok = 0, 0, 0
-    if USA_RETE:
+    if USA_RETE and OPT.get("modo", "auto") != "locale":
         for u in RELAYS:
             h = u.replace("wss://", "https://").replace("ws://", "http://").rsplit("/ws", 1)[0] + "/health"
             try:
@@ -793,7 +793,7 @@ def modifica(d):
 
 
 def segnala(d):
-    """Invia al relay (https) una segnalazione GIA anonima, solo su richiesta esplicita dell'utente."""
+    """Invia al relay (https) una segnalazione pseudonimizzata, solo su richiesta esplicita dell'utente."""
     s = d.get("segn") or {}
     body = {"v": VERSIONE, "via": str(d.get("via", ""))[:40], "prompt": str(s.get("prompt", ""))[:600], "yaml": str(s.get("yaml", ""))[:6000],
             "problems": [str(p)[:300] for p in (s.get("problems") or [])][:12], "nota": str(d.get("nota", ""))[:600]}
@@ -829,7 +829,17 @@ def create(y):
     return 200, {"ok": True, "id": cid}
 
 
+_AMMESSI = ("172.30.32.2", "127.0.0.1", "::1")
+
+
 class H(BaseHTTPRequestHandler):
+    def _fuori(self):
+        """Con ingress la pagina passa dal login di Home Assistant: rifiuto chi arriva da altri indirizzi, a meno che la porta diretta sia voluta."""
+        if flag("porta_diretta") or self.client_address[0] in _AMMESSI:
+            return False
+        self._send(403, {"error": "Apri Yamlic dalla barra laterale di Home Assistant (accesso diretto disattivato)."})
+        return True
+
     def _send(self, code, body, ctype="application/json"):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(code)
@@ -839,6 +849,8 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        if self._fuori():
+            return
         if self.path.split("?")[0].endswith("/api/casa_md"):   # file della casa: salvato oppure bozza generata in locale
             try:
                 d = memoria.carica()
@@ -857,6 +869,8 @@ class H(BaseHTTPRequestHandler):
             self._send(200, PAGE.encode(), "text/html")
 
     def do_POST(self):
+        if self._fuori():
+            return
         try:
             n = int(self.headers.get("Content-Length", 0))
             data = json.loads(self.rfile.read(n) or b"{}")

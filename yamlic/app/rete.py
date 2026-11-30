@@ -302,7 +302,7 @@ class Relay:
         self._esito(nid, _canary_ok(testo, caso), secondi, ntok)
 
     async def segnala(self, req):
-        """Riceve una segnalazione gia anonima dall'utente. Max 10 all'ora per indirizzo, 20 KB, solo testo."""
+        """Riceve una segnalazione pseudonimizzata. L'indirizzo resta solo in memoria per il limite (10 all'ora), non viene salvato. 20 KB, solo testo."""
         ip = req.headers.get("X-Real-IP") or req.remote or "?"
         now = time.time()
         L = [x for x in self.segn_ip.get(ip, []) if now - x < 3600]
@@ -313,7 +313,7 @@ class Relay:
             return web.json_response({"error": "troppo grande"}, status=413)
         try:
             d = json.loads(raw.decode())
-            rec = {"t": int(now), "ip": hashlib.sha256(ip.encode()).hexdigest()[:8], "v": str(d.get("v", ""))[:12], "via": str(d.get("via", ""))[:40],
+            rec = {"t": int(now), "v": str(d.get("v", ""))[:12], "via": str(d.get("via", ""))[:40],
                    "prompt": str(d.get("prompt", ""))[:600], "yaml": str(d.get("yaml", ""))[:6000],
                    "problems": [str(p)[:300] for p in (d.get("problems") or [])][:12], "nota": str(d.get("nota", ""))[:600]}
             os.makedirs(os.path.dirname(self.segn_file), exist_ok=True)

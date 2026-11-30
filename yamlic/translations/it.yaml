@@ -41,6 +41,9 @@ configuration:
   io_person:
     name: La tua persona (facoltativo)
     description: "Scegli la tua entità persona, per esempio person.mario, così \"esco di casa\" o \"quando arrivo\" si riferisce a te."
+  porta_diretta:
+    name: Accesso diretto senza login (sconsigliato)
+    description: "Lascia spento: Yamlic si apre dalla barra laterale con il login di Home Assistant. Se lo accendi devi anche aprire la porta 8099 nella sezione Rete, e chiunque nella tua rete locale vede la pagina senza password."
 network:
-  8099/tcp: Pagina di Yamlic
+  8099/tcp: Accesso diretto senza login (serve anche porta_diretta acceso)
   8100/tcp: Porta dello smistatore (solo se attivi il ruolo smistatore)

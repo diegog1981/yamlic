@@ -1,5 +1,5 @@
 name: "Yamlic"
-version: "0.4.91"
+version: "0.4.92"
 slug: "yamlic"
 description: "Yaml Intelligent Creator: scrivi cosa vuoi in italiano, Yamlic scrive l'automazione per Home Assistant. Ogni installazione puo anche essere nodo o smistatore della rete."
 url: "https://github.com/diegog1981/yamlic"
@@ -11,11 +11,15 @@ init: false
 startup: application
 boot: manual
 homeassistant_api: true
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:robot-outline
+panel_title: Yamlic
 ports:
-  8099/tcp: 8099
+  8099/tcp: null
   8100/tcp: null
 ports_description:
-  8099/tcp: "Pagina di Yamlic"
+  8099/tcp: "Accesso diretto senza login (sconsigliato; serve anche l'opzione porta_diretta)"
   8100/tcp: "Porta dello smistatore (solo se attivi il ruolo smistatore)"
 options:
   modo: "auto"
@@ -33,6 +37,7 @@ options:
   llm_url: ""
   llm_key: ""
   io_person: ""
+  porta_diretta: false
 schema:
   modo: "list(auto|locale|rete)"
   usa_rete: bool
@@ -48,3 +53,4 @@ schema:
   llm_url: "str?"
   llm_key: "password?"
   io_person: "str?"
+  porta_diretta: bool
