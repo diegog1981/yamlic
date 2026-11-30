@@ -332,7 +332,7 @@ def text_of(res):
     return res["choices"][0]["message"]["content"]
 
 
-VERSIONE = "0.4.102"
+VERSIONE = "0.4.103"
 _RETE = {"t": 0, "v": None}
 
 
@@ -823,7 +823,12 @@ def modifica(d):
         if res is None and rete_ok():
             anon = core.Anon(ents, istr, list(nomi.values()))
             anon.texts.extend(t for t in core.testi_yaml(y0) if t not in anon.texts)   # testi delle notifiche: escono come $T
-            u = "Entita disponibili:\n%s\n\nAutomazione attuale:\n```yaml\n%s\n```\n\nModifica richiesta: %s" % (anon.entity_lines(), anon.forward_yaml(y0), anon.prompt)
+            ntf = {n: "notify.n%d" % i for i, n in enumerate(sorted(set(re.findall(r"\bnotify\.[a-z0-9_]+", y0)) - core._LIBERI_NOTIFY), 1)}
+            y0s = y0
+            for n_, c_ in sorted(ntf.items(), key=lambda x: -len(x[0])):
+                y0s = re.sub(r"(?<![\w.])%s(?![\w])" % re.escape(n_), c_, y0s)
+            rimetti = lambda t: re.sub(r"\bnotify\.n\d+\b", lambda m: {c: n for n, c in ntf.items()}.get(m.group(0), m.group(0)), anon.restore(t))
+            u = "Entita disponibili:\n%s\n\nAutomazione attuale:\n```yaml\n%s\n```\n\nModifica richiesta: %s" % (anon.entity_lines(), anon.forward_yaml(y0s), anon.prompt)
             u2 = core.ripulisci_uscita(u, states, servizi_notify())
             if anon.leaks(u) or u2 != u:   # qualcosa non aveva il suo codice: non mando
                 return {"error": "controllo privacy: nell'automazione ci sono nomi che non so sostituire, la modifica via rete non parte", "problems": anon.leaks(u)}
@@ -831,12 +836,12 @@ def modifica(d):
 
             def accept(rr):
                 try:
-                    return not core.validate(core.clean(anon.restore(core.extract_yaml(text_of(rr))), known)[0], known, istr, remote=True)
+                    return not core.validate(core.clean(rimetti(core.extract_yaml(text_of(rr))), known)[0], known, istr, remote=True)
                 except Exception:
                     return False
             try:
                 res, node = asyncio.run(rete.ask(rete.Identity(), RELAYS, payload, accept=accept, direct=flag("diretto"), ice=ICE))
-                y, via = anon.restore(core.extract_yaml(text_of(res))), "rete:" + node[:6]
+                y, via = rimetti(core.extract_yaml(text_of(res))), "rete:" + node[:6]
             except Exception as ex:
                 return {"error": "rete non disponibile: %s" % ex}
         if res is None:
