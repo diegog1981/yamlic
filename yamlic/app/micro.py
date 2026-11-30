@@ -1538,6 +1538,30 @@ _ESEMPI = {"evento": "\"la luce del corridoio resta accesa per 10 minuti\", \"il
            "condizione": "\"la TV e accesa\", \"c'e qualcuno in casa\", \"e buio\""}
 
 
+def _due_eventi(testo, casa, io, avv):
+    """'torno a casa e si apre la porta': due eventi uniti da 'e'. Non si sceglie in silenzio: si chiede quale fa partire l'automazione."""
+    t = " ".join(testo.split()).strip(" ,")
+    for m in re.finditer(r"\s+e\s+", t):
+        a, b = t[:m.start()].strip(" ,"), t[m.end():].strip(" ,")
+        if not a or not b:
+            continue
+        ok = []
+        for x in (a, b):
+            try:
+                ok.append(bool(evento(x, casa, io, [])))
+            except Domanda as d:
+                ok.append(d.d.get("chiave") == "chi:io")   # manca solo sapere chi e "io": il pezzo e valido
+            except Exception:
+                ok.append(False)
+        if all(ok):
+            scelte = (("Parte quando: %s (se c'e qualcuno in casa)" % b, "%s, solo se c'e qualcuno in casa" % b),
+                      ("Parte quando: %s (l'altro evento non conta)" % a, a),
+                      ("Parte quando: %s (l'altro evento non conta)" % b, b))
+            raise Domanda("riscrivi:" + t, "\"%s\": sono due eventi. Quale fa partire l'automazione?" % t,
+                          [{"valore": {"testo": v}, "nome": n, "dettaglio": ""} for n, v in scelte], riscrivi=True)
+    return None
+
+
 def pezzo_ai(casa, tipo, testo, avv):
     """Evento o condizione non capiti dalle regole: li chiedo all'AI da soli; se non regge, chiedo all'utente solo questo pezzo."""
     testo = " ".join(testo.split()).strip(" ,")
@@ -1909,7 +1933,7 @@ def _costruisci(prompt, casa, notify, io, chiedi):
                 stato = {"accende": "on", "spegne": "off", "apre": "open", "chiude": "closed"}[ms.group(1)]
                 r = ({"trigger": "state", "entity_id": soggetto, "to": stato}, [])
             else:
-                r = evento(testo_ev, casa, io, avv) or pezzo_ai(casa, "evento", testo_ev, avv)
+                r = evento(testo_ev, casa, io, avv) or _due_eventi(testo_ev, casa, io, avv) or pezzo_ai(casa, "evento", testo_ev, avv)
             if not r:
                 return None
             trs_ = r[0] if isinstance(r[0], list) else [r[0]]
