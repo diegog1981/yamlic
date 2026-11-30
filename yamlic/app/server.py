@@ -78,42 +78,58 @@ pre{margin:.6em 0 0;padding:.9em;background:var(--code);border-radius:10px;overf
 .q .id{color:var(--mu);font-size:.8em}.q .g{margin:.8em 0 .2em;color:var(--mu);font-size:.8em;text-transform:uppercase;letter-spacing:.05em}
 .sp{display:inline-block;width:1em;height:1em;border:2px solid var(--mu);border-top-color:var(--ac);border-radius:50%;animation:r .8s linear infinite;vertical-align:-.15em;margin-right:.5em}@keyframes r{to{transform:rotate(360deg)}}
 .hide{display:none}.mu{color:var(--mu);font-size:.9em}
+header h1{flex:1}.ic{background:none;color:var(--mu);padding:.3em .5em;font-size:1.1em;font-weight:400}
+.tabs{display:flex;gap:.3em;margin:1em 0 0;border-bottom:1px solid var(--bd)}.tabs button{background:none;color:var(--mu);border-radius:0;padding:.6em 1em;border-bottom:2px solid transparent;font-weight:600}
+.tabs button.on{color:var(--tx);border-bottom-color:var(--ac)}
+.big{width:100%;padding:.8em;font-size:1.05em;margin-top:.7em}
+.scroll{display:flex;gap:.5em;overflow-x:auto;flex-wrap:nowrap;padding:.2em 0 .4em;margin-top:.6em;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
+.scroll button{flex:0 0 auto;white-space:nowrap;font-size:.88em;padding:.45em .8em;border-radius:99px}
+.sum{background:var(--code);border-radius:12px;padding:.8em 1em;margin-top:.2em;line-height:1.55}.sum .h{font-size:.78em;text-transform:uppercase;letter-spacing:.06em;color:var(--mu);margin-top:.5em}.sum .h:first-child{margin-top:0}.sum .v{padding-left:.2em}
+details{margin-top:.8em}summary{cursor:pointer;color:var(--ac);font-weight:600;font-size:.95em;list-style:none}summary::-webkit-details-marker{display:none}summary:before{content:'\25B8 ';}details[open] summary:before{content:'\25BE ';}
+.lk{background:none;color:var(--mu);padding:.4em 0;font-weight:500;text-decoration:underline}
+.warn.inf{border-color:var(--wa);background:color-mix(in srgb,var(--wa) 10%,transparent)}
+footer{margin-top:1.5em}
 </style>
 <main>
-<header><h1>Yamlic<small id=ver></small></h1><span class=row style="margin:0"><button id=tm class=s type=button title="Tema">Tema: auto</button><span class=pill id=rete><span class=dot></span>rete...</span></span></header>
+<header><h1>Yamlic<small id=ver></small></h1><span class=pill id=rete><span class=dot></span>rete...</span><button id=tm class=ic type=button title="Tema chiaro/scuro">&#9680;</button></header>
+<nav class=tabs><button id=t1 class=on type=button>Crea</button><button id=cb type=button>La tua casa</button></nav>
+<section id=crea>
 <div class=card>
-<textarea id=p rows=3 placeholder="Scrivi cosa vuoi, per esempio: quando esco di casa spegni tutte le luci"></textarea>
-<div class=row><button id=b>Genera automazione</button><span id=s class=mu></span></div>
-<div class=chips id=es style="margin-top:.5em"></div>
+<textarea id=p rows=3 placeholder="Scrivi cosa vuoi, come lo diresti a voce"></textarea>
+<button id=b class=big>Crea automazione</button><div id=s class=mu style="margin-top:.4em"></div>
+<div class=scroll id=es></div>
 </div>
-<div class=row><button id=cb class=s type=button>La tua casa</button></div>
-<div id=hm class="card q hide"></div>
 <div id=q class="card q hide"></div>
 <div id=r class="card hide">
-<div class=chips id=st></div>
-<div id=it class="warn hide" style="white-space:pre-wrap"></div><pre id=y></pre>
-<div class=row><button id=cp>Copia YAML</button><button id=cs class=s>Copia per segnalare</button><button id=iv class=s>Invia a Diego</button><button id=md class=s>Modifica</button><button id=sv class="s hide">Salva in Home Assistant</button><span id=msg class=mu></span></div>
-<div id=mb class="row hide"><input id=mi style="flex:1;min-width:12em;font:inherit;padding:.55em;border-radius:10px;border:1px solid var(--bd);background:var(--code);color:var(--tx)" placeholder="Cosa vuoi cambiare? (es. solo nei giorni feriali, luminosita al 40%)"><button id=mg>Applica</button></div>
 <div id=w></div>
+<div id=it class="sum hide"></div>
+<div class=row><button id=cp>Copia YAML</button><button id=sv class="s hide">Salva in Home Assistant</button><span id=msg class=mu></span></div>
+<details id=yd><summary>Mostra YAML</summary><pre id=y></pre><div class=chips id=st style="margin-top:.5em"></div></details>
+<button id=nz class=lk type=button>Non è giusto?</button>
+<div id=nzb class=hide><div class=row style="margin-top:.2em"><button id=md class=s>Modifica con una frase</button><button id=iv class=s>Segnala a Diego</button><button id=cs class="s hide">Copia per segnalare</button></div>
+<div id=mb class="row hide"><input id=mi style="flex:1;min-width:12em;font:inherit;padding:.55em;border-radius:10px;border:1px solid var(--bd);background:var(--code);color:var(--tx)" placeholder="Cosa cambio? (es. solo nei giorni feriali)"><button id=mg>Applica</button></div>
 <div id=pv class="warn hide"><b>Cosa arriva a Diego</b> (nomi ed entita conosciuti sono sostituiti da codici, ma non e anonimo: controlla il testo qui sotto e non scrivere dati personali nella nota):<pre id=pt></pre><textarea id=nt rows=2 placeholder="Cosa non va? (facoltativo)"></textarea><div class=row><button id=ok>Invia</button><button id=no class=s>Annulla</button><span id=pm class=mu></span></div></div>
 </div>
-<p class=mu>Controlla sempre l'automazione prima di usarla. Per metterla in Home Assistant: Impostazioni, Automazioni, Crea, Modifica in YAML, incolla.</p>
+</div>
+</section>
+<div id=hm class="card q hide"></div>
+<footer><details><summary>Come la metto in Home Assistant?</summary><p class=mu>Copia lo YAML, poi in Home Assistant: Impostazioni, Automazioni e scene, Crea automazione, menu in alto a destra, Modifica in YAML, incolla e salva. Controlla sempre l'automazione prima di usarla.</p></details></footer>
 </main>
 <script>
 const $=i=>document.getElementById(i);let busy=false;
 (function(){const T=['auto','chiaro','scuro'];let t='auto';try{t=localStorage.getItem('yamlic_tema')||'auto'}catch(e){}
- function ap(){if(t=='auto')document.documentElement.removeAttribute('data-tema');else document.documentElement.setAttribute('data-tema',t);$('tm').textContent='Tema: '+t}
+ function ap(){if(t=='auto')document.documentElement.removeAttribute('data-tema');else document.documentElement.setAttribute('data-tema',t);$('tm').title='Tema: '+t}
  ap();$('tm').onclick=()=>{t=T[(T.indexOf(t)+1)%3];try{localStorage.setItem('yamlic_tema',t)}catch(e){}ap()}})();
 function esc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function copia(t){const done=()=>{$('msg').textContent='Copiato';setTimeout(()=>$('msg').textContent='',2000)};
  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(done)}
  else{const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity=0;document.body.appendChild(a);a.select();try{document.execCommand('copy');done()}catch(e){$('msg').textContent='Seleziona e copia a mano'}a.remove()}}
-function sceltaRete(loc){if($('cons'))return;const b=document.createElement('div');b.id='cons';b.className='warn';
+function sceltaRete(loc){if($('cons'))return;const b=document.createElement('div');b.id='cons';b.className='card';b.style.borderColor='var(--ac)';
  b.innerHTML='<b>Prima di iniziare: dove capire le frasi?</b><p>Yamlic capisce gran parte delle frasi con regole che girano solo in casa tua. Per i pezzi che non capisce serve un modello AI:</p>'+
  '<p><b>Rete</b>: il pezzo non capito va a un nodo della rete. Prima di partire nomi, dispositivi, persone, testi, email e numeri di telefono vengono sostituiti da codici ed è cifrato fino al nodo. <b>Non è anonimo</b>: il nodo legge il pezzo con i codici per rispondere, e lo smistatore vede il tuo indirizzo IP.</p>'+
  '<p><b>Locale</b>: non esce niente da casa. '+(loc?'Il modello è già pronto.':'Funzionano solo le regole finché non metti "locale" nelle opzioni e riavvii (scarica circa 1 GB, servono 4 core e 4 GB di RAM liberi).')+'</p>'+
  '<div class=row><button id=c_r>Uso la rete</button><button id=c_l class=s>Solo in casa</button></div><p class=mu>Puoi cambiare idea dalle opzioni dell\'app.</p>';
- document.querySelector('main')?document.querySelector('main').prepend(b):document.body.prepend(b);
+ $('crea').prepend(b);
  const s=async x=>{await fetch('api/consenso',{method:'POST',body:JSON.stringify({scelta:x})});b.remove();reteInfo()};$('c_r').onclick=()=>s('rete');$('c_l').onclick=()=>s('locale')}
 async function reteInfo(){try{const j=await (await fetch('api/rete')).json();$('ver').textContent='v'+j.versione;
  if(!j.consenso)sceltaRete(j.locale);
@@ -130,14 +146,15 @@ function stats(j){const s=j.stats||{};const c=[];if(s.secondi!=null)c.push('<spa
  if(s.token_risposta&&s.secondi>0)c.push('<span class=chip><b>'+Math.round(s.token_risposta/s.secondi)+'</b> token/s</span>');
  $('st').innerHTML=c.join('')}
 function risultato(j){$('q').classList.add('hide');const r=$('r');r.classList.remove('hide');
- $('it').textContent=j.riassunto||'';$('it').classList.toggle('hide',!j.riassunto);
+ $('it').innerHTML=(j.riassunto||'').split('\n').filter(x=>x.trim()).map(x=>/^\S.*:$/.test(x)?'<div class=h>'+esc(x.slice(0,-1))+'</div>':'<div class=v>'+esc(x.trim())+'</div>').join('');$('it').classList.toggle('hide',!j.riassunto);$('yd').open=!j.riassunto;$('nzb').classList.add('hide');
  if(j.error){$('y').textContent='';$('st').innerHTML='';$('cp').classList.add('hide');$('cs').classList.add('hide');$('iv').classList.add('hide');$('sv').classList.add('hide');
   $('w').innerHTML='<div class="warn err">'+esc(j.error)+(j.problems?' ('+esc(j.problems.join(', '))+')':'')+'</div>';return}
- $('cp').classList.remove('hide');$('cs').classList.remove('hide');$('iv').classList.toggle('hide',!j.segn);$('pv').classList.add('hide');$('y').textContent=j.yaml||'';stats(j);
- $('w').innerHTML=(j.problems&&j.problems.length)?'<div class=warn><b>Da controllare</b><br>'+j.problems.map(esc).join('<br>')+'</div>':'';
+ $('cp').classList.remove('hide');$('iv').classList.toggle('hide',!j.segn);$('pv').classList.add('hide');$('y').textContent=j.yaml||'';stats(j);
+ $('w').innerHTML=(j.problems&&j.problems.length)?'<div class="warn inf" style="margin:0 0 .8em"><b>Da controllare</b><br>'+j.problems.map(esc).join('<br>')+'</div>':'';
  $('sv').classList.toggle('hide',!window.__salva);$('md').classList.toggle('hide',!!j.parti);$('mb').classList.add('hide');
  $('cp').onclick=()=>copia(j.yaml||'');
  $('md').onclick=()=>{$('mb').classList.toggle('hide');$('mi').focus()};
+ $('nz').onclick=()=>$('nzb').classList.toggle('hide');
  $('mg').onclick=async()=>{const t=$('mi').value.trim();if(!t||busy)return;busy=true;$('mg').disabled=true;$('msg').innerHTML='<span class=sp></span>Modifico...';
   try{const x=await (await fetch('api/modifica',{method:'POST',body:JSON.stringify({yaml:j.yaml,istruzione:t})})).json();
    if(x.error){$('msg').textContent=x.error}else{j.yaml=x.yaml;j.problems=x.problems;j.stats=x.stats;j.segn=null;$('mi').value='';risultato(j)}}catch(e){$('msg').textContent='Errore: '+e}
@@ -206,7 +223,7 @@ function disegna(err){const h=$('hm');if(err){h.innerHTML=esc(err);return}
 function mia(id){const v=J.voci.find(x=>x.id==id);return Object.assign({},(v&&v.mia)||{})}
 async function azione(a){const p=a.split('|'),k=p[0];
  if(k=='riep'){MODO='riepilogo';return disegna()} if(k=='dom'){MODO='domande';return disegna()} if(k=='stz'){MODO='stanze';return disegna()}
- if(k=='chiudi')return $('hm').classList.add('hide');
+ if(k=='chiudi')return $('t1').click();
  if(k=='rivedi'){SALTATE=new Set();MODO='domande';return disegna()}
  if(k=='salta'){SALTATE.add(a.slice(6));return disegna()}
  if(k=='apri'){APERTA=APERTA==p[1]?'':p[1];return disegna()}
@@ -219,10 +236,11 @@ async function azione(a){const p=a.split('|'),k=p[0];
  if(k=='sn')return salva({[p[1]]:{nome:$('sn').value.trim()}},{[p[1]]:mia(p[1])});
  if(k=='nuova'){const n=$('ns').value.trim();if(!n)return;const r=await casaApi({stanza_nuova:n});if(!r.error)J=r;return salva({[p[1]]:{stanza:n}},{[p[1]]:mia(p[1])})}
  if(k=='dp'){const ids=p[1].split(','),sc=p[2],patch={},prima={};ids.forEach(id=>{prima[id]=mia(id);patch[id]=sc?(id==sc?{ignora:'',diverso:''}:{ignora:true}):{diverso:true}});return salva(patch,prima)}}
-$('cb').onclick=async()=>{const h=$('hm');if(!h.classList.contains('hide')){h.classList.add('hide');return}h.classList.remove('hide');h.textContent='Leggo la casa...';const r=await casaApi();if(!r.error)J=r;MODO='riepilogo';SALTATE=new Set();STORIA=[];disegna(r.error)};
+$('t1').onclick=()=>{$('t1').classList.add('on');$('cb').classList.remove('on');$('crea').classList.remove('hide');$('hm').classList.add('hide')};
+$('cb').onclick=async()=>{const h=$('hm');$('cb').classList.add('on');$('t1').classList.remove('on');$('crea').classList.add('hide');h.classList.remove('hide');h.textContent='Leggo la casa...';const r=await casaApi();if(!r.error)J=r;MODO='riepilogo';SALTATE=new Set();STORIA=[];disegna(r.error)};
 $('p').addEventListener('keydown',e=>{if(e.key=='Enter'&&(e.ctrlKey||e.metaKey))gen()});
 const ESEMPI=["Al tramonto accendi le luci del salotto","Quando esco di casa spegni tutte le luci","Alle 7 dal lunedì al venerdì alza le tapparelle","Se la porta resta aperta per 5 minuti mandami una notifica","Quando non c'è nessuno in casa spegni la TV","Alle 23 se piove avvisami"];
-$('es').innerHTML='<span class=mu style="width:100%">Prova con:</span>'+ESEMPI.map((e,i)=>'<button type=button class=s data-i='+i+'>'+esc(e)+'</button>').join('');
+$('es').innerHTML=ESEMPI.map((e,i)=>'<button type=button class=s data-i='+i+'>'+esc(e)+'</button>').join('');
 $('es').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('p').value=ESEMPI[+b.dataset.i];$('p').focus()});
 reteInfo();setInterval(reteInfo,30000);
 </script></html>"""
@@ -306,7 +324,7 @@ def text_of(res):
     return res["choices"][0]["message"]["content"]
 
 
-VERSIONE = "0.4.96"
+VERSIONE = "0.4.97"
 _RETE = {"t": 0, "v": None}
 
 
