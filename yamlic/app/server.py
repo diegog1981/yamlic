@@ -332,7 +332,7 @@ def text_of(res):
     return res["choices"][0]["message"]["content"]
 
 
-VERSIONE = "0.4.104"
+VERSIONE = "0.4.105"
 _RETE = {"t": 0, "v": None}
 
 
@@ -877,6 +877,9 @@ def segnala(d):
     d = dict(d, nota=nota)
     body = {"v": VERSIONE, "via": str(d.get("via", ""))[:40], "prompt": str(s.get("prompt", ""))[:600], "yaml": str(s.get("yaml", ""))[:6000],
             "problems": [str(p)[:300] for p in (s.get("problems") or [])][:12], "nota": str(d.get("nota", ""))[:600]}
+    p_ = rete.pow_fai(body)   # prova di lavoro: alza il limite di invii senza mandare dati in piu
+    if p_ is not None:
+        body["pow"] = p_
     ultimo = "nessuno smistatore"
     for u in RELAYS:
         url = u.replace("wss://", "https://").replace("ws://", "http://").rsplit("/ws", 1)[0] + "/segnala"

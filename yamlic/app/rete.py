@@ -163,6 +163,31 @@ def _canary_ok(testo, case):
         return False
 
 
+POW_BIT = 20   # circa un milione di tentativi: 1-3 secondi sul server di casa
+
+
+def _pow_base(d):
+    return json.dumps({k: d.get(k) for k in ("v", "via", "prompt", "yaml", "problems", "nota")}, sort_keys=True, ensure_ascii=False)
+
+
+def pow_fai(d, limite=8_000_000):
+    """Trova il numero che rende l'impronta della segnalazione piccola abbastanza (prova di lavoro, nessun dato in piu)."""
+    base = _pow_base(d).encode()
+    soglia = 1 << (256 - POW_BIT)
+    for n in range(limite):
+        if int.from_bytes(hashlib.sha256(base + str(n).encode()).digest(), "big") < soglia:
+            return n
+    return None
+
+
+def pow_ok(d):
+    try:
+        n = int(d.get("pow"))
+        return int.from_bytes(hashlib.sha256(_pow_base(d).encode() + str(n).encode()).digest(), "big") < (1 << (256 - POW_BIT))
+    except Exception:
+        return False
+
+
 class Relay:
     def __init__(self, other_relays=(), client_per_min=12):
         self.peers = {}            # id -> dict(ws, sp, ep, sig, roles, cap)
@@ -174,6 +199,8 @@ class Relay:
         self.stats = {"jobs": 0, "riusciti": 0, "err": 0, "since": int(time.time())}
         self.segn_file = os.environ.get("YAMLIC_SEGNALAZIONI", "/opt/yamlic/data/segnalazioni.jsonl")
         self.segn_ip = {}          # ip -> orari degli ultimi invii
+        self.segn_giorno = []
+        self.segn_visti = {}
         self.rep = {}              # id nodo -> reputazione (canary)
         self.inflight = {}         # id nodo -> lavori in corso
         self.canary_wait = {}      # rid -> (nodo, t0, caso, chiave)
@@ -303,12 +330,11 @@ class Relay:
         self._esito(nid, _canary_ok(testo, caso), secondi, ntok)
 
     async def segnala(self, req):
-        """Riceve una segnalazione pseudonimizzata. L'indirizzo resta solo in memoria per il limite (10 all'ora), non viene salvato. 20 KB, solo testo."""
+        """Riceve una segnalazione pseudonimizzata. L'indirizzo resta solo in memoria per il limite, non viene salvato. 20 KB, solo testo.
+        Limite: 10 all'ora per indirizzo; 40 se la segnalazione porta la prova di lavoro (pochi secondi di calcolo dell'app: costa poco a chi
+        segnala davvero, molto a chi vuole riempire il server). Sopra 1000 al giorno in tutto si ferma. Doppioni (stessa frase e YAML) non salvati."""
         ip = req.headers.get("X-Real-IP") or req.remote or "?"
         now = time.time()
-        L = [x for x in self.segn_ip.get(ip, []) if now - x < 3600]
-        if len(L) >= 10:
-            return web.json_response({"error": "troppi invii, riprova piu tardi"}, status=429)
         raw = await req.content.read(20001)
         if len(raw) > 20000:
             return web.json_response({"error": "troppo grande"}, status=413)
@@ -317,13 +343,29 @@ class Relay:
             rec = {"t": int(now), "v": str(d.get("v", ""))[:12], "via": str(d.get("via", ""))[:40],
                    "prompt": str(d.get("prompt", ""))[:600], "yaml": str(d.get("yaml", ""))[:6000],
                    "problems": [str(p)[:300] for p in (d.get("problems") or [])][:12], "nota": str(d.get("nota", ""))[:600]}
-            os.makedirs(os.path.dirname(self.segn_file), exist_ok=True)
-            with open(self.segn_file, "a", encoding="utf-8") as f:
-                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
         except Exception:
             return web.json_response({"error": "formato non valido"}, status=400)
+        lavoro = pow_ok(d)
+        L = [x for x in self.segn_ip.get(ip, []) if now - x < 3600]
+        if len(L) >= (40 if lavoro else 10):
+            return web.json_response({"error": "troppi invii, riprova piu tardi"}, status=429)
+        g = [x for x in self.segn_giorno if now - x < 86400]
+        if len(g) >= 1000:
+            return web.json_response({"error": "troppe segnalazioni oggi, riprova domani"}, status=429)
+        impronta = hashlib.sha256((rec["prompt"] + "\n" + rec["yaml"]).encode()).hexdigest()[:16]
+        self.segn_visti = {k: v for k, v in self.segn_visti.items() if now - v < 86400}
+        if impronta not in self.segn_visti:
+            try:
+                os.makedirs(os.path.dirname(self.segn_file), exist_ok=True)
+                with open(self.segn_file, "a", encoding="utf-8") as f:
+                    f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            except Exception:
+                return web.json_response({"error": "non riesco a salvare"}, status=500)
+            self.segn_visti[impronta] = now
         L.append(now)
         self.segn_ip[ip] = L
+        g.append(now)
+        self.segn_giorno = g
         return web.json_response({"ok": True})
 
     async def health(self, req):
