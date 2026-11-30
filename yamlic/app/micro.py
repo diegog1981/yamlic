@@ -1273,6 +1273,11 @@ def parlato(p):
     # refusi frequenti sulle parole chiave (solo parole che non esistono)
     p = re.sub(r"\b[a-z]{5,}\b", lambda m: _refuso(m.group(0)), p)
     p = re.sub(r"\ball(?= \d)", "alle", p)
+    # "ed a casa non c'e nessuno" = "e non c'e nessuno in casa"
+    p = re.sub(r"\b(?:e|ed) (?:a|in) casa non c'e'? nessuno\b", "e non c'e' nessuno in casa", p)
+    # "accendi X se non sono (gia) accese" / "spegni X se sono (ancora) accese": comandare una luce gia nello stato voluto non cambia niente
+    p = re.sub(r"(\baccendi\b.*?)\s+(?:ma )?(?:solo )?se (?:non (?:sono|e') (?:gia )?acces[aoei]|(?:sono|e') (?:ancora )?spent[aoei])$", r"\1", p)
+    p = re.sub(r"(\bspegni\b.*?)\s+(?:ma )?(?:solo )?se (?:non (?:sono|e') (?:gia )?spent[aoei]|(?:sono|e') (?:ancora )?acces[aoei])$", r"\1", p)
     # verbi in altre forme
     if not re.search(r"\b(?:allarme|antifurto|sirena)\b", p):
         p = re.sub(r"\bdisattiva(?:re|mi|la|le|lo|li)?\b", "spegni", p)
