@@ -18,7 +18,20 @@ def _nomi(casa, x):
     return ", ".join(casa.nome(str(e)) for e in micro._lista(x))
 
 
-def _stato(x):
+def _stato(x, casa=None, e=None):
+    """Stato in parole; per porte e finestre "aperta/chiusa", per il movimento "rileva movimento"."""
+    ids = [str(i) for i in micro._lista(e)] if e else []
+    if casa is not None and ids and all(i.startswith("binary_sensor.") for i in ids):
+        s0 = casa.by.get(ids[0], {})
+        cl = (s0.get("attributes") or {}).get("device_class") or ""
+        nm = micro._n(casa.nome(ids[0]))
+        if cl in ("door", "window", "garage_door", "opening") or micro.re.search(r"\b(porta|finestra|portone|cancello|basculante)\b", nm):
+            f = micro.re.search(r"\b(porta|finestra|basculante)\b", nm) is not None
+            m_ = {"on": "aperta" if f else "aperto", "off": "chiusa" if f else "chiuso"}
+            return " o ".join(m_.get(str(v), _STATI.get(str(v), str(v))) for v in micro._lista(x))
+        if cl in ("motion", "occupancy", "presence") or micro.re.search(r"\b(movimento|presenza|pir)\b", nm):
+            m_ = {"on": "con movimento", "off": "senza movimento"}
+            return " o ".join(m_.get(str(v), _STATI.get(str(v), str(v))) for v in micro._lista(x))
     return " o ".join(_STATI.get(str(s), str(s)) for s in micro._lista(x))
 
 
@@ -40,7 +53,12 @@ def trigger(t, casa):
         elif k == "numeric_state":
             testo = "%s va %s" % (_nomi(casa, e), _soglie(t))
         else:
-            testo = "%s %s" % (_nomi(casa, e), "diventa " + _stato(t["to"]) if "to" in t else "cambia da " + _stato(t["from"]) if "from" in t else "cambia")
+            if "to" in t:
+                st_ = _stato(t["to"], casa, e)
+                verbo = {"con movimento": "rileva movimento", "senza movimento": "non rileva movimento"}.get(st_) or (("resta " if t.get("for") else "diventa ") + st_)
+            else:
+                verbo = "cambia da " + _stato(t["from"], casa, e) if "from" in t else "cambia"
+            testo = "%s %s" % (_nomi(casa, e), verbo)
         return testo + (" per " + _durata(t["for"]) if t.get("for") else "")
     return "evento %s" % k
 
@@ -71,7 +89,7 @@ def condizione(c, casa):
     if k == "state":
         if c.get("entity_id") == "sun.sun":
             return "il sole e " + _stato(c.get("state"))
-        return "%s e %s" % (_nomi(casa, c.get("entity_id")), _stato(c.get("state")))
+        return "%s e %s" % (_nomi(casa, c.get("entity_id")), _stato(c.get("state"), casa, c.get("entity_id")))
     if k == "numeric_state":
         if c.get("entity_id") == "zone.home":
             return "non c'e nessuno in casa" if "below" in c else "c'e qualcuno in casa"
