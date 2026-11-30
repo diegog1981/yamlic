@@ -1,8 +1,9 @@
 """Valuta un modello su test_v7.jsonl confrontando con la risposta giusta (non solo 'YAML valido').
 Corretto = stessi trigger (tipo + entita + to/at/event), stesse azioni (servizio + entita), stesse entita nelle condizioni.
 Uso: python valuta_v7.py <url llama.cpp> <chiave> [n=300] [seme=1] [file di test]
-Esempio: python valuta_v7.py http://127.0.0.1:8091 test 300"""
-import json, random, re, sys, urllib.request
+Esempio: python valuta_v7.py http://127.0.0.1:8091 test 300
+Servizi online: imposta la variabile MODELLO (es. llama-3.3-70b-versatile) e usa come url la base del servizio (es. https://api.groq.com/openai)."""
+import json, os, random, re, sys, urllib.request
 import yaml
 
 
@@ -51,7 +52,10 @@ def firma(y):
 
 
 def chiedi(url, key, msgs):
-    body = json.dumps({"messages": msgs, "temperature": 0.2, "max_tokens": 600}).encode()
+    corpo = {"messages": msgs, "temperature": 0.2, "max_tokens": 600}
+    if os.environ.get("MODELLO"):   # per servizi online che vogliono il nome del modello
+        corpo["model"] = os.environ["MODELLO"]
+    body = json.dumps(corpo).encode()
     rq = urllib.request.Request(url.rstrip("/") + "/v1/chat/completions", data=body, headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
     with urllib.request.urlopen(rq, timeout=180) as r:
         return json.loads(r.read())["choices"][0]["message"]["content"]
