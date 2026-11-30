@@ -82,7 +82,7 @@ def _vocabolario():
                 v |= {_norm_w(w) for w in re.findall(r"[A-Za-zÀ-ÿ]{3,}", open(os.path.join(qui, f), encoding="utf-8").read())}
             except Exception:
                 pass
-        v |= {_norm_w(w) for w in "innaffia innaffiare irriga irrigazione annaffia".split()}
+        v |= {_norm_w(w) for w in "innaffia innaffiare irriga irrigazione annaffia dell nell dall sull all quell".split()}
         _VOCAB.append(v)
     return _VOCAB[0]
 
