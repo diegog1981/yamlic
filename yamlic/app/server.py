@@ -84,6 +84,7 @@ pre{margin:.6em 0 0;padding:.9em;background:var(--code);border-radius:10px;overf
 <div class=card>
 <textarea id=p rows=3 placeholder="Scrivi cosa vuoi, per esempio: quando esco di casa spegni tutte le luci"></textarea>
 <div class=row><button id=b>Genera automazione</button><span id=s class=mu></span></div>
+<div class=chips id=es style="margin-top:.5em"></div>
 </div>
 <div class=row><button id=cb class=s type=button>La tua casa</button></div>
 <div id=hm class="card q hide"></div>
@@ -220,6 +221,9 @@ async function azione(a){const p=a.split('|'),k=p[0];
  if(k=='dp'){const ids=p[1].split(','),sc=p[2],patch={},prima={};ids.forEach(id=>{prima[id]=mia(id);patch[id]=sc?(id==sc?{ignora:'',diverso:''}:{ignora:true}):{diverso:true}});return salva(patch,prima)}}
 $('cb').onclick=async()=>{const h=$('hm');if(!h.classList.contains('hide')){h.classList.add('hide');return}h.classList.remove('hide');h.textContent='Leggo la casa...';const r=await casaApi();if(!r.error)J=r;MODO='riepilogo';SALTATE=new Set();STORIA=[];disegna(r.error)};
 $('p').addEventListener('keydown',e=>{if(e.key=='Enter'&&(e.ctrlKey||e.metaKey))gen()});
+const ESEMPI=["Al tramonto accendi le luci del salotto","Quando esco di casa spegni tutte le luci","Alle 7 dal lunedì al venerdì alza le tapparelle","Se la porta resta aperta per 5 minuti mandami una notifica","Quando non c'è nessuno in casa spegni la TV","Alle 23 se piove avvisami"];
+$('es').innerHTML='<span class=mu style="width:100%">Prova con:</span>'+ESEMPI.map((e,i)=>'<button type=button class=s data-i='+i+'>'+esc(e)+'</button>').join('');
+$('es').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('p').value=ESEMPI[+b.dataset.i];$('p').focus()});
 reteInfo();setInterval(reteInfo,30000);
 </script></html>"""
 
@@ -302,7 +306,7 @@ def text_of(res):
     return res["choices"][0]["message"]["content"]
 
 
-VERSIONE = "0.4.94"
+VERSIONE = "0.4.95"
 _RETE = {"t": 0, "v": None}
 
 

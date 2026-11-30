@@ -1295,6 +1295,20 @@ def parlato(p):
     p = re.sub(r"\bla prima persona (?:arriva|rientra|torna|entra)(?: a casa| in casa)?", "qualcuno arriva a casa", p)
     p = re.sub(r"(?<!non )\bmentre (?:io )?sono (?:via|fuori|fuori casa|fuori di casa)\b", ", ma solo se non sono a casa,", p)
     p = re.sub(r"\bc'e (?=(?:piu )?nessuno|qualcuno)", "c'e' ", p)
+    # movimento: "rilevi movimento", "dopo 2 minuti senza movimento", "se non c'e' movimento per 5 minuti", "quando passa qualcuno"
+    p = re.sub(r"\brilev(?:i|ate|iamo|a)\s+(?:del\s+|un\s+)?movimento\b", "rileva movimento", p)
+    _st = r"(?:dell'|nell'|all'|dello|della|delle|degli|nella|alla|del|dei|nel|in|al)\s*([a-z]+)"
+    def _dove(x):
+        m_ = re.search(r"\b" + _st, x)
+        return (" in " + m_.group(1)) if m_ and m_.group(1) in STANZE else ""
+    p = re.sub(r"^((?:spegni|chiudi|abbassa)\s+.+?),?\s+(?:dopo|se passano)\s+(\d+\s+(?:second\w+|minut\w+|or[ae]))\s+senza\s+(?:nessun\s+)?movimento$",
+               lambda m: "quando non c'e' piu movimento%s da %s, %s" % (_dove(m.group(1)), m.group(2), m.group(1)), p)
+    p = re.sub(r"^((?:spegni|chiudi|abbassa)\s+.+?),?\s+se\s+non\s+c'e'?\s+(?:piu\s+)?movimento\s+(?:per|da)\s+(?:piu di\s+)?(\d+\s+(?:second\w+|minut\w+|or[ae]))$",
+               lambda m: "quando non c'e' piu movimento%s da %s, %s" % (_dove(m.group(1)), m.group(2), m.group(1)), p)
+    p = re.sub(r"^((?:accendi)\s+.+?)\s+quando\s+(?:passa|entra|arriva)\s+qualcuno\b(.*)$",
+               lambda m: "quando c'e' movimento%s, %s%s" % (_dove(m.group(1)), m.group(1), m.group(2)) if _dove(m.group(1)) else m.group(0), p)
+    p = re.sub(r"^quando\s+(?:passa|entra)\s+qualcuno,?\s+((?:accendi)\s+.+)$",
+               lambda m: "quando c'e' movimento%s, %s" % (_dove(m.group(1)), m.group(1)) if _dove(m.group(1)) else m.group(0), p)
     p = re.sub(r"\bparto (?:da|di) casa\b", "esco di casa", p)
     p = re.sub(r"\b(parte|partono|e' partit[oa]) (?:da|di) casa\b", lambda x: "esce di casa" if x.group(1) == "parte" else "escono di casa" if x.group(1) == "partono" else "e' uscita di casa", p)
     p = re.sub(r"\b(?:controlla|verifica|guarda|vedi) (?:che|se) ((?:la |il |lo |l')?[\w' ]+?) (?:sia|e'|e) (?:chius[ao]|apert[ao]|acces[ao]|spent[ao]),? e se (?:e'|e|fosse|risulta) (apert[ao]|chius[ao]|acces[ao]|spent[ao])\b,?", r"se \1 e' \2", p)
