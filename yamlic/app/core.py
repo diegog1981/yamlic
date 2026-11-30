@@ -82,7 +82,10 @@ def _vocabolario():
                 v |= {_norm_w(w) for w in re.findall(r"[A-Za-zÀ-ÿ]{3,}", open(os.path.join(qui, f), encoding="utf-8").read())}
             except Exception:
                 pass
-        v |= {_norm_w(w) for w in "innaffia innaffiare irriga irrigazione annaffia dell nell dall sull all quell".split()}
+        v |= {_norm_w(w) for w in ("innaffia innaffiare irriga irrigazione annaffia dell nell dall sull all quell "
+                                    "appiccia stuta smorza levami fammi lampadina lampadine serrande serranda spengi mettimi tirami calami "
+                                    "lavatrice lavastoviglie asciugatrice campanello citofono batteria scarica luminosita buio letto dormire sveglia "
+                                    "mezz mezzora mezza quarto pulsante bottone premo premuto doppio").split()}
         _VOCAB.append(v)
     return _VOCAB[0]
 
@@ -205,6 +208,9 @@ FIRST = re.compile(r"\b(io|mio|mia|miei|mie|me)\b")
 NOT_LIGHT = re.compile(r"stuf|forno|bollitor|caffe|frigo|router|stampant|televis|(?<!light\.)(?<!luci )(?<!luce )(?<!luci del )(?<!luce del )(?:cancell|garage|portone)|lavatric|lavastovigli|pompa|boiler|caldai|irrig|ventol|asciug|clima|update|enabled|status.?ring|indicator|night.?mode|display|schermo|screen|backlight|reset|restart|identify|mute|sound|amplifier|internet|debug|kiosk|manutenzione|disturbare|timer|countdown|\\bring\\b|wake|satellite|assist")
 ROOMS = [{"soggiorno", "salotto", "living", "salone"}, {"cucina"}, {"bagno"}, {"camera", "letto"}, {"giardino", "esterno", "esterni"}]
 
+_STANZE_W = set().union(*ROOMS) | {"ingresso", "corridoio", "studio", "garage", "terrazzo", "terrazza", "taverna", "lavanderia", "cameretta", "cantina", "mansarda"}
+
+
 def room_words(w):
     for g in ROOMS:
         if w in g:
@@ -240,8 +246,11 @@ def select_entities(states, prompt, io_person="", limit=15, only=None):
         nome_stanza = any(len(w) > 4 and w not in GENERIC and w not in STOP and w in name.lower() for w in words)
         light_like = "light" in wanted and _dom(eid) == "switch" and (bool(LIGHT_LIKE.search(text)) or in_room or nome_stanza) and not NOT_LIGHT.search(text)
         bonus = 3 if (_dom(eid) in wanted or light_like) else 0
-        scored.append((sum(w in text for w in words) + bonus, eid, name, light_like))
-    if wanted:
+        fuori = _dom(eid) not in wanted   # per i domini non chiesti basta una parola vera del nome (batteria, campanello...)
+        forte = any(len(w) > 4 and (fuori or w not in GENERIC) and w not in STOP and w not in _STANZE_W and w not in ("porta", "quando", "sotto", "sopra")
+                    and w[:-1] in name.lower() for w in words)
+        scored.append((sum(w in text for w in words) + bonus + (2 if forte else 0), eid, name, light_like or forte))
+    if wanted:   # resta anche cio che la frase nomina col suo nome (campanello, batteria, luminosita, lavatrice...)
         keep = [x for x in scored if _dom(x[1]) in wanted or x[3] or x[1] == "zone.home"]
         if keep:
             scored = keep
@@ -2083,7 +2092,7 @@ def ripulisci_uscita(testo, states, notify=()):
     for eid in ids:
         if re.search(r"(?<![\w.])%s(?![\w])" % re.escape(eid), testo):
             dom = eid.split(".", 1)[0]
-            if dom in ("zone",) and eid == "zone.home":
+            if eid in ("zone.home", "sun.sun"):   # entita di sistema, uguali in ogni casa: Anon le lascia cosi
                 continue
             nuovo = mappa.setdefault(eid, "%s.x%d" % (dom, len(mappa) + 1))
             testo = re.sub(r"(?<![\w.])%s(?![\w])" % re.escape(eid), nuovo, testo)
