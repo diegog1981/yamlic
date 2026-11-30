@@ -63,6 +63,30 @@ SYSWORDS = {w.lower() for w in re.findall(r"[A-Za-zÀ-ÿ0-9]+", SYSTEM)} | SAFE 
 _PRIVATI = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+|https?://\S+|www\.\S+|\+?\d[\d .-]{7,}\d")
 QUOTED = re.compile(r'"([^"\n]{1,200})"|«([^»\n]{1,200})»')
 
+_VOCAB = []
+
+
+def _norm_w(w):
+    import unicodedata
+    return unicodedata.normalize("NFKD", w).encode("ascii", "ignore").decode().lower()
+
+
+def _vocabolario():
+    """Parole che possono uscire in chiaro: quelle che le regole di Yamlic conoscono (stanze, dispositivi, verbi, orari...)."""
+    if not _VOCAB:
+        import os
+        v = set()
+        qui = os.path.dirname(os.path.abspath(__file__))
+        for f in ("micro.py", "core.py", "verifica.py", "racconto.py"):
+            try:
+                v |= {_norm_w(w) for w in re.findall(r"[A-Za-zÀ-ÿ]{3,}", open(os.path.join(qui, f), encoding="utf-8").read())}
+            except Exception:
+                pass
+        v |= {_norm_w(w) for w in "innaffia innaffiare irriga irrigazione annaffia".split()}
+        _VOCAB.append(v)
+    return _VOCAB[0]
+
+
 def _dom(eid):
     return eid.split(".", 1)[0]
 
@@ -95,6 +119,10 @@ class Anon:
         pool = {t.lower() for nm in all_names for t in TOK.findall(nm or "")}
         for t in TOK.findall(prompt):
             if t.lower() in pool:
+                self._add_tok(t)
+        # parole che non fanno parte del vocabolario delle automazioni (nomi, luoghi, parenti...): escono come codici
+        for t in TOK.findall(prompt):
+            if len(t) >= 3 and not t.isdigit() and _norm_w(t) not in _vocabolario():
                 self._add_tok(t)
         # nomi propri scritti con la maiuscola (non a inizio frase): escono come codici
         for m in re.finditer(r"(?<![.!?]\s)(?<!^)\b([A-ZÀ-Ý][a-zà-ÿ]{2,})\b", prompt.strip()):
