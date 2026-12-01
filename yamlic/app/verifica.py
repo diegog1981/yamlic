@@ -104,6 +104,20 @@ def controlla(prompt, y, states):
     ids = [e for n in tutti for e in _lista(n.get("entity_id")) if isinstance(e, str)]
     if not azioni:
         err.append("non c'e nessuna azione")
+    # uno scarto di tempo (tramonto +30 min) che la frase non dice e un'invenzione: "un po'" non e un numero
+    if not re.search(r"\d|\bmezz|\bquarto d|\bun'?\s?ora\b|\bun minuto\b|\b(?:due|tre|quattro|cinque|sei|dieci|venti|trenta)\b", p):
+        for t in trig:
+            off = str(t.get("offset") or "").strip()
+            if off and not re.fullmatch(r"[+-]?0*:?0*:?0*", off):
+                err.append("lo scarto di tempo %s non e nella frase: non inventarlo" % off)
+                break
+    # "la tv" e il media_player, non la luce "LED sotto TV": se in casa c'e una TV vera, la striscia non la sostituisce
+    if re.search(r"\btv\b|\btelevisore\b", q) and any(e.startswith("media_player.") and re.search(r"\btv\b|televis", micro._n(e + " " + ((s_.get("attributes") or {}).get("friendly_name") or ""))) for e, s_ in known.items()):
+        for e in sorted(set(ids)):
+            if e.split(".")[0] in ("light", "switch") and re.search(r"\btv\b|televis", micro._n(((known.get(e, {}).get("attributes") or {}).get("friendly_name") or "") + " " + e)) \
+                    and not any(x.startswith("media_player.") for x in ids):
+                err.append("%s e una luce o presa vicino alla TV, non la TV: usa il media_player" % e)
+                break
     for d in docs:
         if not d.get("triggers"):
             err.append("manca il trigger")

@@ -151,8 +151,8 @@ function risultato(j){$('q').classList.add('hide');const r=$('r');r.classList.re
  if(j.error){$('y').textContent='';$('st').innerHTML='';$('cp').classList.add('hide');$('cs').classList.add('hide');$('iv').classList.add('hide');$('sv').classList.add('hide');
   $('w').innerHTML='<div class="warn err">'+esc(j.error)+(j.problems?' ('+esc(j.problems.join(', '))+')':'')+'</div>';return}
  $('cp').classList.remove('hide');$('iv').classList.toggle('hide',!j.segn);$('pv').classList.add('hide');$('y').textContent=j.yaml||'';stats(j);
- $('w').innerHTML=(j.problems&&j.problems.length)?'<div class="warn inf" style="margin:0 0 .8em"><b>Da controllare</b><br>'+j.problems.map(esc).join('<br>')+'</div>':'';
- $('sv').classList.toggle('hide',!window.__salva);$('md').classList.toggle('hide',!!j.parti);$('mb').classList.add('hide');
+ $('w').innerHTML=((j.controllo&&j.controllo.ok===false)?'<div class="warn err" style="margin:0 0 .8em"><b>Il controllo interno non e passato: non usarla cosi</b><br>'+(j.controllo.errori||[]).map(esc).join('<br>')+'</div>':'')+((j.problems&&j.problems.length)?'<div class="warn inf" style="margin:0 0 .8em"><b>Da controllare</b><br>'+j.problems.map(esc).join('<br>')+'</div>':'');
+ $('sv').classList.toggle('hide',!window.__salva||!!(j.controllo&&j.controllo.ok===false));$('md').classList.toggle('hide',!!j.parti);$('mb').classList.add('hide');
  $('cp').onclick=()=>copia(j.yaml||'');
  $('md').onclick=()=>{$('mb').classList.toggle('hide');$('mi').focus()};
  $('nz').onclick=()=>$('nzb').classList.toggle('hide');
@@ -332,7 +332,7 @@ def text_of(res):
     return res["choices"][0]["message"]["content"]
 
 
-VERSIONE = "0.4.114"
+VERSIONE = "0.4.115"
 _RETE = {"t": 0, "v": None}
 
 
