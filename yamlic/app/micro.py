@@ -1851,6 +1851,15 @@ def _costruisci(prompt, casa, notify, io, chiedi):
                 p, riscritta = p.replace(vecchio, ripeti_verbo(parlato(nuovo)), 1), True
                 applicate.add(k)
     p = passati(p)
+    # "un po'", "qualche minuto", "poco dopo": un tempo senza numero non si indovina, si chiede
+    mv = re.search(r"\b(?:(?:dopo|tra|fra|per|aspetta\w*|attendi) (?:un po'?|un pochino|un attimo|un momento|qualche (?:minut|second|or)\w+|poco)"
+                   r"|(?:un po'?|un pochino|un attimo|un momento|qualche (?:minut|second|or)\w+|poco) (?:dopo|piu tardi)|tra poco|fra poco|piu tardi"
+                   r"|un po'? (?=(?:%s)\b))" % _V, p)
+    if mv:
+        mt = mv.group(0).strip()
+        dur = mt.startswith("per ")
+        raise Domanda("riscrivi:" + mt, "\"%s\": quanto tempo? Non posso indovinarlo." % mt.replace("e'", "è"),
+                      [{"valore": {"testo": ("per " if dur else "dopo ") + n_}, "nome": n_, "dettaglio": ""} for n_ in ("5 minuti", "10 minuti", "30 minuti", "1 ora")], riscrivi=True)
     casa.dest = None
     md_ = re.search(r"\s*\b(?:sul|al) (?:telefono|cellulare) (?:di|del|della) ([a-z]+)\b", p)
     if md_:
