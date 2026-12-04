@@ -1295,6 +1295,8 @@ def _PAROLE_NOTE():
 def parlato(p):
     """Forme parlate -> forme che le regole capiscono (usata anche dal controllo finale)."""
     p = re.sub(r"\b\u00e8\b", "e'", p)
+    # "la finestra e chiusa", "la temperatura e sotto 5": la "e" senza accento davanti a uno stato e il verbo essere, non una congiunzione
+    p = re.sub(r"\be\b(?= (?:apert[aeoi]|chius[aeoi]|acces[aeoi]|spent[aeoi]|sotto|sopra|oltre|buio|buia|notte|vuot[aoei]|libero|libera|occupat[aoei])\b)", "e'", p)
     # cortesie e giri di frase davanti alla richiesta
     p = re.sub(r"^(?:per (?:favore|piacere),? |vorrei che |voglio che |fai (?:in modo )?che |puoi fare (?:in modo )?che |potresti |mi fai il favore di |ti chiedo di )+", "", p.strip())
     p = re.sub(r",? (?:per (?:favore|piacere)|grazie)\.?$", "", p)
@@ -1320,13 +1322,16 @@ def parlato(p):
     p = re.sub(r"\b(?:cala|tira giu|metti giu)\b(?=(?: tutte)? (?:le |la |i |il )?(?:tapparell|serrand|tend|persian))", "abbassa", p)
     p = re.sub(r"\btira su\b(?=(?: tutte)? (?:le |la |i |il )?(?:tapparell|serrand|tend|persian))", "alza", p)
     p = re.sub(r"\bnotificamelo\b", "avvisami", p)
+    # "quando X supera 3000 watt e la lavatrice e accesa": un passaggio + uno stato = evento + condizione (non due eventi)
+    p = re.sub(r"\b(quando|appena|se) ((?:(?!\b(?:accendi|spegni|apri|chiudi|alza|abbassa|metti|manda|avvisa\w*|notifica)\b).)*?\b(?:supera|scende|sale|va sopra|va sotto|raggiunge|si apre|si chiude|suona|arriva|esco|torno|rientro|finisce|inizia|parte|scatta|si accende|si spegne|tramonta|sorge)\b[^,]*?) e ((?:la|il|le|i|lo|l')\s?[a-z ]+? e' (?:acces|spent|apert|chius)[aeoi])(?= (?:accendi|spegni|apri|chiudi|avvisa\w*|notifica|manda|metti|alza|abbassa|ferma|avvia)\b)",
+               r"\1 \2, ma solo se \3", p, count=1)
     # "altrimenti non fare niente": il ramo vuoto non e un'azione, si toglie
     p = re.sub(r"\s*,?\s*(?:altrimenti|se no|in caso contrario) (?:non fare (?:niente|nulla)|niente|nulla|non fare altro)\s*$", "", p)
     # "quando apro la porta se e dopo il tramonto e prima delle 23": evento + fascia oraria; "se e buio" = "e fa buio"
     p = re.sub(r"\b(quando|appena) ((?:(?!\b(?:accendi|spegni|apri|chiudi|alza|abbassa|metti|manda|avvisa\w*|notifica)\b).)+?) se (?:e'|e) (?=(?:dopo|prima|tra le|dalle)\b)", r"\1 \2 e ", p, count=1)
     p = re.sub(r"\b(quando|appena) ((?:(?!\b(?:accendi|spegni|apri|chiudi|alza|abbassa|metti|manda|avvisa\w*|notifica)\b).)+?) se (?:e'|e|fa) (?:gia )?(buio|notte)\b", r"\1 \2 e fa \3", p, count=1)
     # "quando apro la porta se e dopo il tramonto ..." = evento + condizione: il "se" in mezzo diventa ", ma solo se"
-    p = re.sub(r"\b(quando|appena|ogni volta che) ((?:(?!\b(?:accendi|spegni|apri|chiudi|alza|abbassa|metti|manda|avvisa\w*|notifica)\b).)+?) se (?=(?:e'|e|non|c'e'?|ci|qualcuno|nessuno|fa|sono|piove|la|il|le|i|l')\b)",
+    p = re.sub(r"\b(quando|appena|ogni volta che) ((?:(?!\b(?:accendi|spegni|apri|chiudi|alza|abbassa|metti|manda|avvisa\w*|notifica)\b).)+?)(?<!solo) se (?=(?:e'|e|non|c'e'?|ci|qualcuno|nessuno|fa|sono|piove|la|il|le|i|l')\b)",
                r"\1 \2, ma solo se ", p, count=1)
     # "quando arrivo a casa e fa buio" = evento + condizione (non due eventi)
     p = re.sub(r"\b(quando|appena) ((?:arrivo|torno|rientro|esco|arriva|torna|rientra|esce|si apre|si chiude|passa|entra)\b[^,]*?) (?:e|ed) (?:fa|e'|e) (?:gia )?(buio|notte)\b", r"\1 \2, ma solo se e \3", p)
