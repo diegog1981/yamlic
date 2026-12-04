@@ -109,7 +109,7 @@ footer{margin-top:1.5em}
 <button id=nz class=lk type=button>Non è giusto?</button>
 <div id=nzb class=hide><div class=row style="margin-top:.2em"><button id=md class=s>Modifica con una frase</button><button id=iv class=s>Segnala a Diego</button><button id=cs class="s hide">Copia per segnalare</button></div>
 <div id=mb class="row hide"><input id=mi style="flex:1;min-width:12em;font:inherit;padding:.55em;border-radius:10px;border:1px solid var(--bd);background:var(--code);color:var(--tx)" placeholder="Cosa cambio? (es. solo nei giorni feriali)"><button id=mg>Applica</button></div>
-<div id=pv class="warn hide"><b>Cosa arriva a Diego</b> (nomi ed entita conosciuti sono sostituiti da codici, ma non e anonimo: controlla il testo qui sotto e non scrivere dati personali nella nota):<pre id=pt></pre><textarea id=nt rows=2 placeholder="Cosa non va? (facoltativo)"></textarea><div class=row><button id=ok>Invia</button><button id=no class=s>Annulla</button><span id=pm class=mu></span></div></div>
+<div id=pv class="warn hide"><b>Cosa arriva a Diego</b> (nomi ed entita conosciuti sono sostituiti da codici, ma non e anonimo: controlla il testo qui sotto e non scrivere dati personali nella nota):<pre id=pt></pre><textarea id=nt rows=2 placeholder="Cosa non va? (facoltativo)"></textarea><div class=row><button id=oks>Invia</button><button id=no class=s>Annulla</button><span id=pm class=mu></span></div></div>
 </div>
 </div>
 </section>
@@ -164,7 +164,7 @@ function risultato(j){$('q').classList.add('hide');const r=$('r');r.classList.re
  $('cs').onclick=()=>{const st=j.stats||{};copia(['Yamlic '+$('ver').textContent+' - '+(st.via||'')+(st.secondi!=null?' - '+st.secondi+' s':''),'','Richiesta: '+$('p').value.trim(),'','YAML:',j.yaml||'','','Avvisi: '+((j.problems&&j.problems.length)?j.problems.join(' | '):'nessuno'),'','Cosa non va: '].join('\n'))};
  $('iv').onclick=()=>{const g=j.segn;if(!g)return;$('pt').textContent=['Versione: '+$('ver').textContent,'Richiesta: '+g.prompt,'','YAML:',g.yaml,'','Avvisi: '+((g.problems&&g.problems.length)?g.problems.join(' | '):'nessuno')].join('\n');$('pm').textContent='';$('pv').classList.remove('hide')};
  $('no').onclick=()=>$('pv').classList.add('hide');
- $('ok').onclick=async()=>{$('ok').disabled=true;try{const x=await (await fetch('api/segnala',{method:'POST',body:JSON.stringify({segn:j.segn,via:(j.stats||{}).via,nota:$('nt').value})})).json();$('pm').textContent=x.ok?'Inviata, grazie':(x.error||'errore');if(x.ok)setTimeout(()=>$('pv').classList.add('hide'),1500)}catch(e){$('pm').textContent='errore'}$('ok').disabled=false};
+ $('oks').onclick=async()=>{$('oks').disabled=true;try{const x=await (await fetch('api/segnala',{method:'POST',body:JSON.stringify({segn:j.segn,via:(j.stats||{}).via,nota:$('nt').value})})).json();$('pm').textContent=x.ok?'Inviata, grazie':(x.error||'errore');if(x.ok)setTimeout(()=>$('pv').classList.add('hide'),1500)}catch(e){$('pm').textContent='errore'}$('oks').disabled=false};
  $('sv').onclick=async()=>{const x=await (await fetch('api/create',{method:'POST',body:JSON.stringify({yaml:j.yaml})})).json();$('msg').textContent=x.ok?(x.tipo=='scena'?'Scena salvata in Home Assistant':'Salvata in Home Assistant'):(x.error||'errore')}}
 function domandaMicro(d,fatte){$('r').classList.add('hide');const q=$('q');q.classList.remove('hide');
  let h='<b>'+esc(d.testo)+'</b>';
@@ -332,7 +332,7 @@ def text_of(res):
     return res["choices"][0]["message"]["content"]
 
 
-VERSIONE = "0.4.116"
+VERSIONE = "0.4.117"
 _RETE = {"t": 0, "v": None}
 
 
