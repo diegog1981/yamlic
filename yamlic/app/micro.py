@@ -722,6 +722,34 @@ def evento(testo, casa, io, avv):
             avv.append("non so chi sei (opzione io_person vuota): uso la presenza di casa (%s). Se intendi solo te, imposta io_person" % ("quando esce l'ultima persona" if esce else "quando rientra la prima persona"))
             return fine({"trigger": "numeric_state", "entity_id": "zone.home", **({"below": 1} if esce else {"above": 0})})
         return fine({"trigger": "state", "entity_id": io, "to": "not_home" if re.match(r"esco|vado", t) else "home"})
+    # zona: "arrivo al lavoro" / "esco dalla palestra" = trigger zone enter/leave
+    mz = re.fullmatch(r"(arrivo|entro|arriva|entra|esco|esce|lascio|lascia|parto|parte)(?: (?:in|a|al|allo|alla|all'|nel|nello|nella|nell'|da|dal|dallo|dalla|dall'))? ?(.+)", t)
+    if mz and not re.fullmatch(r"(?:a |in )?casa|(?:di|da) casa", mz.group(2)):
+        nz = mz.group(2).strip()
+        zs = [s_ for s_ in casa.states if core._dom(s_["entity_id"]) == "zone" and s_["entity_id"] != "zone.home"
+              and re.sub(r"[^a-z0-9 ]", "", ((s_.get("attributes") or {}).get("friendly_name") or "").lower().replace("'", " ")).strip() in (nz, re.sub(r"^(?:il|lo|la|l) ", "", nz))]
+        if len(zs) == 1:
+            esce = bool(re.match(r"esc|lasci|part", mz.group(1)))
+            if not io:
+                avv.append("non so chi sei (opzione io_person vuota): imposta io_person per usare la zona %s" % zs[0]["entity_id"])
+                return None
+            return fine({"trigger": "zone", "entity_id": io, "zone": zs[0]["entity_id"], "event": "leave" if esce else "enter"})
+    # avvio di Home Assistant
+    if re.fullmatch(r"(?:home assistant|ha) (?:parte|si avvia|si riavvia|riparte|si accende|e' avviato|finisce di avviarsi)|(?:avvio|riavvio) di (?:home assistant|ha)|(?:home assistant|ha) viene (?:avviato|riavviato)", t):
+        return fine({"trigger": "homeassistant", "event": "start"})
+    # calendario: inizia/finisce un evento
+    mc = re.fullmatch(r"(inizia|comincia|parte|finisce|termina|scade)(?: un| il| l')? ?(?:evento|appuntamento|impegno)(?: (?:del|nel|sul|di) (?:mio |nostro )?(?:calendario|agenda)(?: (.+))?)?", t)
+    if mc:
+        cals = [s_["entity_id"] for s_ in casa.states if core._dom(s_["entity_id"]) == "calendar"]
+        if mc.group(2):
+            cn = mc.group(2).strip()
+            cals = [c for c in cals if cn in (casa.nome(c) or "").lower()] or cals
+        if not cals:
+            _manca(casa, t, "un calendario", "aggiungi l'integrazione Calendario in Home Assistant")
+            return None
+        if len(cals) > 1:
+            avv.append("ci sono piu calendari: ho usato %s" % cals[0])
+        return fine({"trigger": "calendar", "event": "end" if re.match(r"fini|termin|scad", mc.group(1)) else "start", "entity_id": cals[0], "offset": "0:0:0"})
     if re.fullmatch(r"(?:inizia a piovere|piove|comincia a piovere)", t):
         w = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) == "weather"]
         return fine({"trigger": "state", "entity_id": w[0], "to": ["rainy", "pouring"]}) if w else None
@@ -1322,6 +1350,8 @@ def parlato(p):
     p = re.sub(r"\b(?:cala|tira giu|metti giu)\b(?=(?: tutte)? (?:le |la |i |il )?(?:tapparell|serrand|tend|persian))", "abbassa", p)
     p = re.sub(r"\btira su\b(?=(?: tutte)? (?:le |la |i |il )?(?:tapparell|serrand|tend|persian))", "alza", p)
     p = re.sub(r"\bnotificamelo\b", "avvisami", p)
+    p = re.sub(r"^(?:all'avvio|all'accensione|al riavvio|all'avvio) (?:di|del) (?:home assistant|ha|sistema)\b,?", "quando home assistant si avvia,", p)
+    p = re.sub(r"\b(?:quando|appena) (?:parte|si avvia|si riavvia|riparte) (?:home assistant|ha)\b", "quando home assistant si avvia", p)
     # "quando X supera 3000 watt e la lavatrice e accesa": un passaggio + uno stato = evento + condizione (non due eventi)
     p = re.sub(r"\b(quando|appena|se) ((?:(?!\b(?:accendi|spegni|apri|chiudi|alza|abbassa|metti|manda|avvisa\w*|notifica)\b).)*?\b(?:supera|scende|sale|va sopra|va sotto|raggiunge|si apre|si chiude|suona|arriva|esco|torno|rientro|finisce|inizia|parte|scatta|si accende|si spegne|tramonta|sorge)\b[^,]*?) e ((?:la|il|le|i|lo|l')\s?[a-z ]+? e' (?:acces|spent|apert|chius)[aeoi])(?= (?:accendi|spegni|apri|chiudi|avvisa\w*|notifica|manda|metti|alza|abbassa|ferma|avvia)\b)",
                r"\1 \2, ma solo se \3", p, count=1)
@@ -1831,7 +1861,31 @@ def costruisci(prompt, states, notify=(), io="", chiedi=None, risposte=None, dom
             raise Domanda("riscrivi:relativo", "\"%s\" dipende da quando avvii l'automazione, e un'automazione parte da un evento. Scrivi l'orario preciso (\"alle 21:30 spegni la luce\") oppure l'evento (\"quando esco di casa, dopo 10 minuti spegni la luce\")." % " ".join(prompt.split()[:3]), riscrivi=True)
         if re.search(r"\bprima (?:che (?:mi )?svegli\w*|della sveglia|di svegliarmi|che suoni la sveglia)", prompt, re.I):
             raise Domanda("riscrivi:sveglia", "Non so a che ora ti svegli e non posso saperlo prima. Riscrivi la frase con l'orario gia calcolato, per esempio: se ti svegli alle 7 e vuoi la stufa un'ora prima, \"alle 6 accendi la stufa\".", riscrivi=True)
+        attesa_ev = None
+        mw = re.search(r"^(.*?)[\s,]*(?:e\s+)?aspett\w+ che (.+?)[\s,]+(?:e\s+)?poi[\s,]+(.+)$", " ".join(_n(prompt).split()))
+        if mw:
+            # "quando si apre la porta aspetta che si chiuda e poi accendi la luce" = evento, attesa del secondo evento, azione
+            w = mw.group(2)
+            w = re.sub(r"\b(apr|chiud|accend|spegn)(a|ano)\b", lambda x: {"apr": "apre", "chiud": "chiude", "accend": "accende", "spegn": "spegne"}[x.group(1)], w)
+            w = re.sub(r"^((?:la|il|lo|le|i|l')\s?[\w' ]+?) (apre|chiude|accende|spegne)$", r"\1 si \2", w)
+            w = re.sub(r"^(apre|chiude|accende|spegne)\b", r"si \1", w)
+            ms = re.fullmatch(r"si (apre|chiude|accende|spegne)", w)
+            if ms:   # "si chiude" senza soggetto: e lo stesso del primo evento ("quando si apre la porta di casa ...")
+                mo = re.search(r"\bsi (?:apre|chiude|accende|spegne) ((?:la|il|lo|le|i|l')\s?.+)$", mw.group(1))
+                if mo:
+                    w = mo.group(1) + " " + w
+            prompt = (mw.group(1) + " " + mw.group(3)).strip()
+            tmp_avv = []
+            ev = evento(w, casa, io, tmp_avv)
+            if not ev:
+                raise Domanda("riscrivi:" + w, "Non ho capito cosa aspettare: \"%s\". Riscrivi questo pezzo (per esempio \"la porta si chiude\")." % w, riscrivi=True)
+            attesa_ev = ev[0]
         r = presenza(prompt, casa) or scena(prompt, casa, notify, io, chiedi) or _costruisci(prompt, casa, notify, io, chiedi)
+        if r and r.get("yaml") and attesa_ev:
+            import yaml as _y
+            blocco_w = _y.safe_dump({"x": [{"wait_for_trigger": [attesa_ev]}]}, sort_keys=False, allow_unicode=True).split("\n", 1)[1].rstrip("\n")
+            r["yaml"] = r["yaml"].replace("\nactions:\n", "\nactions:\n" + blocco_w + "\n", 1)
+            r["avvisi"].append("dopo il primo evento aspetto il secondo (wait_for_trigger); se non arriva mai, l'automazione resta in attesa")
         if r and r.get("yaml") and rep:
             r = _ripeti(r, rep, casa, io)
             if r:
