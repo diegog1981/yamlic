@@ -318,7 +318,7 @@ def apparecchi(frase, casa, avv):
         frase = _togli(frase, m)
 
 
-_STANZA = r"(?:\s+(?:del|dello|della|dell'|dei|delle|in|nel|nella|nell'|di)\s*(?:mio\s+|mia\s+)?(%s)\b)" % "|".join(STANZE)
+_STANZA = r"(?:\s+(?:del|dello|della|dell'|dei|delle|in|nel|nella|nell'|di|al|allo|alla|all')\s*(?:mio\s+|mia\s+)?(%s)\b)" % "|".join(STANZE)
 _BASE = STANZE
 
 
@@ -332,7 +332,7 @@ def aggiungi_stanze(states):
             nuove.append(ar)
     if nuove:
         STANZE = tuple(sorted(nuove, key=len, reverse=True)) + STANZE
-        _STANZA = r"(?:\s+(?:del|dello|della|dell'|dei|delle|in|nel|nella|nell'|di)\s*(?:mio\s+|mia\s+)?(%s)\b)" % "|".join(STANZE)
+        _STANZA = r"(?:\s+(?:del|dello|della|dell'|dei|delle|in|nel|nella|nell'|di|al|allo|alla|all')\s*(?:mio\s+|mia\s+)?(%s)\b)" % "|".join(STANZE)
 
 
 def _luogo_dopo(p):
