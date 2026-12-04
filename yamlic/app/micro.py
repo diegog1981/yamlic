@@ -418,7 +418,14 @@ def bersagli(frase, casa, avv, verbo=None):
                 if singolare:
                     trovati = trovati + larghi
                 elif not tutte and any(casa.dubbia(e, st) for e in trovati + larghi):
-                    trovati = scegli(casa, "ent:" + cosa + " " + stanza, "\"%s %s\": quali intendi?" % (cosa, stanza), trovati + larghi)
+                    # sicuro: un dispositivo si chiama esattamente come la stanza detta ("Ingresso") e gli altri citano un'altra stanza ("Ingresso bagno")
+                    esatti = [e for e in trovati if _n(casa.nome(e)).strip() in st or _n(casa.nome(e)).strip() == _n(stanza)]
+                    altri = [e for e in trovati + larghi if e not in esatti]
+                    if esatti and altri and all(casa.dubbia(e, st) for e in altri) and not casa.risposte.get("ent:" + cosa + " " + stanza):
+                        trovati = esatti
+                        avv.append("\"%s %s\": ho scelto %s; escluso %s perche il nome cita un'altra stanza" % (cosa, stanza, ", ".join(casa.nome(e) for e in esatti), ", ".join(casa.nome(e) for e in altri)))
+                    else:
+                        trovati = scegli(casa, "ent:" + cosa + " " + stanza, "\"%s %s\": quali intendi?" % (cosa, stanza), trovati + larghi)
             if singolare and len(trovati) > 1 and casa.domande:
                 dove = " " + stanza if stanza else ""
                 trovati = scegli(casa, "ent:" + cosa + dove, "\"%s%s\": quale intendi?" % (cosa, dove), trovati)
@@ -905,6 +912,27 @@ def condizione(testo, casa, avv):
             return None
         ap = mg.group(2).startswith("apert")
         return {"condition": "state", "entity_id": porta[0], "state": ("open" if ap else "closed") if porta[0].startswith("cover.") else ("on" if ap else "off")}
+    mp = re.fullmatch(r"(?:tutte )?le (finestre|porte)(?: (?:di casa|della casa))? (?:sono|e'|e) (?:tutte )?(apert[ae]|chius[ae])", t)
+    if mp:   # "le finestre sono chiuse": tutte chiuse; "aperte": almeno una aperta
+        classi = ("window", "opening") if mp.group(1) == "finestre" else ("door", "opening")
+        ids = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) == "binary_sensor" and casa.vivo(s) and casa.classe(s) in classi]
+        if not ids:
+            _manca(casa, t, "sensori per %s" % mp.group(1), "scrivi un altro evento o un'altra condizione")
+            return None
+        if mp.group(2).startswith("chius"):
+            return {"condition": "state", "entity_id": ids if len(ids) > 1 else ids[0], "state": "off"}
+        return {"condition": "state", "entity_id": ids[0], "state": "on"} if len(ids) == 1 else \
+            {"condition": "or", "conditions": [{"condition": "state", "entity_id": e_, "state": "on"} for e_ in ids]}
+    pf = porta_finestra(t, casa)
+    if pf and not re.search(r"\bsi (?:apre|chiude)\b", t):   # "la finestra e chiusa": stato attuale
+        return {"condition": "state", "entity_id": pf[0], "state": pf[1]}
+    mpf = re.fullmatch(r"(?:la |il )?(finestra|porta) (?:e'|e) (apert[oa]|chius[oa])", t)
+    if mpf and not pf:   # piu sensori e nessuna stanza detta: chiedo quale
+        classi = ("window", "opening") if mpf.group(1) == "finestra" else ("door", "opening")
+        ids = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) == "binary_sensor" and casa.vivo(s) and casa.classe(s) in classi]
+        if len(ids) > 1 and casa.domande:
+            e_ = scegli(casa, "ent:" + mpf.group(1), "\"la %s\": quale intendi?" % mpf.group(1), ids)
+            return {"condition": "state", "entity_id": e_[0], "state": "on" if mpf.group(2).startswith("apert") else "off"}
     if re.fullmatch(r"(?:fuori )?(?:sta )?(?:piove(?:ndo)?)(?: fuori)?", t):
         w = [s["entity_id"] for s in casa.states if core._dom(s["entity_id"]) == "weather"]
         if not w:
@@ -1292,6 +1320,14 @@ def parlato(p):
     p = re.sub(r"\b(?:cala|tira giu|metti giu)\b(?=(?: tutte)? (?:le |la |i |il )?(?:tapparell|serrand|tend|persian))", "abbassa", p)
     p = re.sub(r"\btira su\b(?=(?: tutte)? (?:le |la |i |il )?(?:tapparell|serrand|tend|persian))", "alza", p)
     p = re.sub(r"\bnotificamelo\b", "avvisami", p)
+    # "altrimenti non fare niente": il ramo vuoto non e un'azione, si toglie
+    p = re.sub(r"\s*,?\s*(?:altrimenti|se no|in caso contrario) (?:non fare (?:niente|nulla)|niente|nulla|non fare altro)\s*$", "", p)
+    # "quando apro la porta se e dopo il tramonto e prima delle 23": evento + fascia oraria; "se e buio" = "e fa buio"
+    p = re.sub(r"\b(quando|appena) ((?:(?!\b(?:accendi|spegni|apri|chiudi|alza|abbassa|metti|manda|avvisa\w*|notifica)\b).)+?) se (?:e'|e) (?=(?:dopo|prima|tra le|dalle)\b)", r"\1 \2 e ", p, count=1)
+    p = re.sub(r"\b(quando|appena) ((?:(?!\b(?:accendi|spegni|apri|chiudi|alza|abbassa|metti|manda|avvisa\w*|notifica)\b).)+?) se (?:e'|e|fa) (?:gia )?(buio|notte)\b", r"\1 \2 e fa \3", p, count=1)
+    # "quando apro la porta se e dopo il tramonto ..." = evento + condizione: il "se" in mezzo diventa ", ma solo se"
+    p = re.sub(r"\b(quando|appena|ogni volta che) ((?:(?!\b(?:accendi|spegni|apri|chiudi|alza|abbassa|metti|manda|avvisa\w*|notifica)\b).)+?) se (?=(?:e'|e|non|c'e'?|ci|qualcuno|nessuno|fa|sono|piove|la|il|le|i|l')\b)",
+               r"\1 \2, ma solo se ", p, count=1)
     # "quando arrivo a casa e fa buio" = evento + condizione (non due eventi)
     p = re.sub(r"\b(quando|appena) ((?:arrivo|torno|rientro|esco|arriva|torna|rientra|esce|si apre|si chiude|passa|entra)\b[^,]*?) (?:e|ed) (?:fa|e'|e) (?:gia )?(buio|notte)\b", r"\1 \2, ma solo se e \3", p)
     p = re.sub(r"\b(?:tra|fra) le (\d{1,2}(?:[:.]\d{2})?) e le (\d{1,2}(?:[:.]\d{2})?)", r"dalle \1 alle \2", p)
