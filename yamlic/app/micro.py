@@ -976,6 +976,13 @@ def condizione(testo, casa, avv):
         if not w:
             _manca(casa, t, "un servizio meteo", "per esempio un orario, oppure aggiungi l'integrazione Meteo (Met.no) in Home Assistant")
         return None
+    # presenza in una stanza = sensore di movimento di quella stanza (non "in casa": quella e la zona)
+    mq = re.fullmatch(r"(?:c'e'? qualcuno|qualcuno e'?|qualcuno c'e'?|c'e' gente|ci sono persone) (?:in|nel|nella|nell'|all'|al|alla) (?!casa$)(.+)", t)
+    if mq:
+        t = "c'e' movimento in " + mq.group(1)
+    mq = re.fullmatch(r"(?:non c'e'? nessuno|nessuno e'?|non c'e' piu nessuno) (?:in|nel|nella|nell'|all'|al|alla) (?!casa$)(.+)", t)
+    if mq:
+        t = "non c'e' movimento in " + mq.group(1)
     mm = re.fullmatch(r"(?:(non) )?(?:c'e'? (?:piu )?movimento|(?:si )?rileva(?:to)?(?: del)? movimento|(?:il sensore )?(?:vede|sente) movimento)(?: (?:in|nel|nella|nell'|all'|al|alla) ?(.+))?", t) or \
         re.fullmatch(r"(non) c'e'? (?:piu )?movimento(?: (?:in|nel|nella|nell'|all'|al|alla) ?(.+))?", t)
     if mm:
@@ -1350,11 +1357,15 @@ def parlato(p):
     p = re.sub(r"\b(?:cala|tira giu|metti giu)\b(?=(?: tutte)? (?:le |la |i |il )?(?:tapparell|serrand|tend|persian))", "abbassa", p)
     p = re.sub(r"\btira su\b(?=(?: tutte)? (?:le |la |i |il )?(?:tapparell|serrand|tend|persian))", "alza", p)
     p = re.sub(r"\bnotificamelo\b", "avvisami", p)
+    # "avvisami e se non ci sono in casa avvisa anche Martina" = azione in piu, solo se la condizione vale
+    p = re.sub(r",? ?(?:e )?se (non ci sono (?:in )?casa|non sono (?:a|in) casa|sono (?:a|in) casa|ci sono in casa|non c'e nessuno(?: in casa| a casa)?|c'e qualcuno(?: in casa| a casa)?|e' buio|fa buio) (avvisa|avverti|notifica|manda|chiama)(\w*) anche ", lambda x: ", poi se %s %s%s " % (x.group(1).replace("ci sono in casa", "sono a casa").replace("ci sono casa", "sono a casa"), x.group(2), x.group(3)), p)
     p = re.sub(r"^(?:all'avvio|all'accensione|al riavvio|all'avvio) (?:di|del) (?:home assistant|ha|sistema)\b,?", "quando home assistant si avvia,", p)
     p = re.sub(r"\b(?:quando|appena) (?:parte|si avvia|si riavvia|riparte) (?:home assistant|ha)\b", "quando home assistant si avvia", p)
     # "quando X supera 3000 watt e la lavatrice e accesa": un passaggio + uno stato = evento + condizione (non due eventi)
-    p = re.sub(r"\b(quando|appena|se) ((?:(?!\b(?:accendi|spegni|apri|chiudi|alza|abbassa|metti|manda|avvisa\w*|notifica)\b).)*?\b(?:supera|scende|sale|va sopra|va sotto|raggiunge|si apre|si chiude|suona|arriva|esco|torno|rientro|finisce|inizia|parte|scatta|si accende|si spegne|tramonta|sorge)\b[^,]*?) e ((?:la|il|le|i|lo|l')\s?[a-z ]+? e' (?:acces|spent|apert|chius)[aeoi])(?= (?:accendi|spegni|apri|chiudi|avvisa\w*|notifica|manda|metti|alza|abbassa|ferma|avvia)\b)",
+    p = re.sub(r"\b(quando|appena|se) ((?:(?!\b(?:accendi|spegni|apri|chiudi|alza|abbassa|metti|manda|avvisa\w*|notifica)\b).)*?\b(?:supera|scende|sale|va sopra|va sotto|raggiunge|si apre|si chiude|suona|arriva|esco|torno|rientro|finisce|inizia|parte|scatta|si accende|si spegne|tramonta|sorge)\b[^,]*?) e ((?:la|il|le|i|lo|l')\s?[a-z ]+? e' (?:acces|spent|apert|chius)[aeoi]|la temperatura(?: esterna| (?:del|della|dell')\s?\w+)? e' (?:sotto|sopra) \d+ gradi)(?= (?:accendi|spegni|apri|chiudi|avvisa\w*|notifica|manda|metti|alza|abbassa|ferma|avvia)\b)",
                r"\1 \2, ma solo se \3", p, count=1)
+    # "quando si apre la porta e c'e qualcuno in salotto accendi ...": evento + presenza nella stanza (sensore di movimento)
+    p = re.sub(r"\b((?:quando|appena) (?:si (?:apre|chiude|accende|spegne)|suona|scatta|arriva|finisce|inizia)\b[^,]*?) (?:e|ed) ((?:non )?c'e'? (?:qualcuno|nessuno) (?:in|nel|nella|nell') (?!casa\b)\w+)(?=,? (?:accendi|spegni|apri|chiudi|avvisa\w*|notifica|manda|metti|alza|abbassa|ferma|avvia)\b)", r"\1, ma solo se \2,", p, count=1)
     # "altrimenti non fare niente": il ramo vuoto non e un'azione, si toglie
     p = re.sub(r"\s*,?\s*(?:altrimenti|se no|in caso contrario) (?:non fare (?:niente|nulla)|niente|nulla|non fare altro)\s*$", "", p)
     # "quando apro la porta se e dopo il tramonto e prima delle 23": evento + fascia oraria; "se e buio" = "e fa buio"
