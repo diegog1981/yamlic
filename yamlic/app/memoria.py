@@ -187,6 +187,8 @@ def applica(states, dati, prompt=""):
     voci = {v["id"]: v for v in mappa.costruisci(states)}
     da_md = leggi(dati.get("md", ""), states)
     p = " ".join(micro._n(prompt).split())
+    tutte_tv_ignorate = all((dict(da_md.get(x["entity_id"]) or {}, **(dati["entita"].get(x["entity_id"]) or {}))).get("ignora")
+                            for x in states if x["entity_id"].startswith("media_player.") and (x.get("attributes") or {}).get("device_class") == "tv")
     out = []
     for s in states:
         e = s["entity_id"]
@@ -195,7 +197,9 @@ def applica(states, dati, prompt=""):
         nome = " ".join(micro._n(a.get("friendly_name") or "").split())
         nominata = len(nome) >= 8 and nome in p
         if c.get("ignora") and not nominata:
-            continue
+            # se TUTTE le tv sono ignorate e la frase parla di "tv", meglio tenerle che chiedere "Non trovo tv" senza opzioni
+            if not (e.startswith("media_player.") and a.get("device_class") == "tv" and re.search(r"\btv\b|televis", p) and tutte_tv_ignorate):
+                continue
         if v and v["stato"] == "tecnica" and not c and not nominata and e.split(".")[0] in _FILTRABILI:
             continue
         if c.get("funzione"):
