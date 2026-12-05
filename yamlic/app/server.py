@@ -103,9 +103,10 @@ footer{margin-top:1.5em}
 <div id=q class="card q hide"></div>
 <div id=r class="card hide">
 <div id=w></div>
-<div id=it class="sum hide"></div>
-<div class=row><button id=cp>Copia YAML</button><button id=sv class="s hide">Salva in Home Assistant</button><span id=msg class=mu></span></div>
-<details id=yd><summary>Mostra YAML</summary><pre id=y></pre><div class=chips id=st style="margin-top:.5em"></div></details>
+<div id=it0 class="h" style="font-weight:700;margin-bottom:.3em">Ho capito così:</div><div id=it class="sum hide"></div>
+<div class=row><button id=cp>Copia automazione</button><button id=sv class="s hide">Salva in Home Assistant</button><span id=msg class=mu></span></div>
+<div id=hint class=mu style="margin:.4em 0">Poi in Home Assistant: Impostazioni, Automazioni, Crea, menu in alto a destra, <b>Modifica in YAML</b>, incolla e salva.</div>
+<details id=yd><summary>Vedi il codice (YAML)</summary><pre id=y></pre><div class=chips id=st style="margin-top:.5em"></div></details>
 <button id=nz class=lk type=button>Non è giusto?</button>
 <div id=nzb class=hide><div class=row style="margin-top:.2em"><button id=md class=s>Modifica con una frase</button><button id=iv class=s>Segnala a Diego</button><button id=cs class="s hide">Copia per segnalare</button></div>
 <div id=mb class="row hide"><input id=mi style="flex:1;min-width:12em;font:inherit;padding:.55em;border-radius:10px;border:1px solid var(--bd);background:var(--code);color:var(--tx)" placeholder="Cosa cambio? (es. solo nei giorni feriali)"><button id=mg>Applica</button></div>
@@ -147,12 +148,12 @@ function stats(j){const s=j.stats||{};const c=[];if(s.secondi!=null)c.push('<spa
  if(s.token_risposta&&s.secondi>0)c.push('<span class=chip><b>'+Math.round(s.token_risposta/s.secondi)+'</b> token/s</span>');
  $('st').innerHTML=c.join('')}
 function risultato(j){$('q').classList.add('hide');const r=$('r');r.classList.remove('hide');
- $('it').innerHTML=(j.riassunto||'').split('\n').filter(x=>x.trim()).map(x=>/^\S.*:$/.test(x)?'<div class=h>'+esc(x.slice(0,-1))+'</div>':'<div class=v>'+esc(x.trim())+'</div>').join('');$('it').classList.toggle('hide',!j.riassunto);$('yd').open=!j.riassunto;$('nzb').classList.add('hide');
+ $('it').innerHTML=(j.riassunto||'').split('\n').filter(x=>x.trim()).map(x=>/^\S.*:$/.test(x)?'<div class=h>'+esc(x.slice(0,-1))+'</div>':'<div class=v>'+esc(x.trim())+'</div>').join('');$('it').classList.toggle('hide',!j.riassunto);$('it0').classList.toggle('hide',!j.riassunto);$('yd').open=false;$('nzb').classList.add('hide');
  if(j.error){$('y').textContent='';$('st').innerHTML='';$('cp').classList.add('hide');$('cs').classList.add('hide');$('iv').classList.add('hide');$('sv').classList.add('hide');
   $('w').innerHTML='<div class="warn err">'+esc(j.error)+(j.problems?' ('+esc(j.problems.join(', '))+')':'')+'</div>';return}
  $('cp').classList.remove('hide');$('iv').classList.toggle('hide',!j.segn);$('pv').classList.add('hide');$('y').textContent=j.yaml||'';stats(j);
  $('w').innerHTML=((j.controllo&&j.controllo.ok===false)?'<div class="warn err" style="margin:0 0 .8em"><b>Il controllo interno non e passato: non usarla cosi</b><br>'+(j.controllo.errori||[]).map(esc).join('<br>')+'</div>':'')+((j.problems&&j.problems.length)?'<div class="warn inf" style="margin:0 0 .8em"><b>Da controllare</b><br>'+j.problems.map(esc).join('<br>')+'</div>':'');
- $('sv').classList.toggle('hide',!window.__salva||!!(j.controllo&&j.controllo.ok===false));$('md').classList.toggle('hide',!!j.parti);$('mb').classList.add('hide');
+ $('sv').classList.toggle('hide',!window.__salva||!!(j.controllo&&j.controllo.ok===false));$('hint').classList.toggle('hide',!!window.__salva);$('md').classList.toggle('hide',!!j.parti);$('mb').classList.add('hide');
  $('cp').onclick=()=>copia(j.yaml||'');
  $('md').onclick=()=>{$('mb').classList.toggle('hide');$('mi').focus()};
  $('nz').onclick=()=>$('nzb').classList.toggle('hide');
@@ -171,11 +172,11 @@ function domandaMicro(d,fatte){$('r').classList.add('hide');const q=$('q');q.cla
  d.opzioni.forEach((o,i)=>{h+='<label><input type='+(d.multi?'checkbox':'radio')+' class=ck name=o value='+i+'><span>'+esc(o.nome)+(o.dettaglio?'<br><span class=id>'+esc(o.dettaglio)+'</span>':'')+'</span></label>'});
  if(d.riscrivi)h+='<div class=row><input id=rs style="flex:1;min-width:12em;font:inherit;padding:.55em;border-radius:10px;border:1px solid var(--bd);background:var(--code);color:var(--tx)" placeholder="'+(d.opzioni.length?'oppure riscrivi il pezzo':'riscrivi il pezzo')+'"></div>';
  if(d.ricorda)h+='<label><input type=checkbox id=rc checked><span>Ricorda questa scelta</span></label>';
- h+='<div class=row><button id=ok type=button>Continua</button><button class=s type=button id=sk>Nessuna: prova senza domande</button></div>';q.innerHTML=h;
+ h+='<div class=row><button id=ok type=button>Continua</button><button class="s lk" type=button id=sk>Non so, vai avanti</button></div>';q.innerHTML=h;
  $('ok').onclick=()=>{const t=d.riscrivi?$('rs').value.trim():'';const s=[...q.querySelectorAll('.ck:checked')].map(c=>d.opzioni[+c.value].valore);let v=null;
   const w=s.find(x=>x.testo||x.yaml_ai);if(t)v={testo:t};else if(w)v=w;else if(s.length){const a=s.find(x=>x.azioni);v=a?a:{entita:s.flatMap(x=>x.entita)};if(!a&&d.ricorda&&$('rc').checked)v.ricorda=d.ricorda}
   if(v)gen({risposte:Object.assign({},fatte,{[d.chiave]:v})})};
- $('sk').onclick=()=>gen({salta_micro:true});q.scrollIntoView({behavior:'smooth',block:'nearest'})}
+ $('sk').onclick=()=>gen({salta_micro:true});if(!d.multi&&d.opzioni.length)q.querySelectorAll('input.ck').forEach(c=>c.onchange=()=>setTimeout(()=>$('ok').click(),150));$('ok').classList.toggle('hide',!d.multi&&d.opzioni.length>0&&!d.riscrivi);q.scrollIntoView({behavior:'smooth',block:'nearest'})}
 function domanda(d){$('r').classList.add('hide');const q=$('q');q.classList.remove('hide');
  let h='<b>'+esc(d.testo)+'</b>';
  if(d.tipo=='uno'){h+=d.opzioni.map((o,i)=>'<label><input type=radio name=o value="'+esc(o.id)+'"'+(i==0?' checked':'')+'><span>'+esc(o.nome)+'<br><span class=id>'+esc(o.id)+'</span></span></label>').join('')}
@@ -332,7 +333,7 @@ def text_of(res):
     return res["choices"][0]["message"]["content"]
 
 
-VERSIONE = "0.4.123"
+VERSIONE = "0.4.124"
 _RETE = {"t": 0, "v": None}
 
 
