@@ -15,7 +15,7 @@
 Non salva nulla da solo (opzione `allow_create` spenta).
 
 ## Installazione
-[![Aggiungi il repository a Home Assistant](https://my.home-assistant.io/badges/supervisor_add_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fdiegog1981%2Fyamlic)
+[![Aggiungi il repository a Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fdiegog1981%2Fyamlic)
 
 1. Clicca il pulsante qui sopra (oppure Impostazioni > App/Add-on > Store > menu in alto a destra > Repository e incolla `https://github.com/diegog1981/yamlic`).
 2. Installa "Yamlic" e avvialo.
